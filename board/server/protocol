@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+MIRROR_DATA=${MIRROR_DATA:-}
+if [ -n "$MIRROR_DATA" ]; then
+  export npm_config_cache="$MIRROR_DATA/npm" BUF_CACHE_DIR="$MIRROR_DATA/buf"
+fi
+buf() { npm exec --yes --package=@bufbuild/buf@1.59.0 -- buf "$@"; }
+case "${1:-}" in
+  generate) buf generate ;;
+  check)
+    buf lint
+    base=$(mktemp -d)
+    trap 'rm -rf "$base"' EXIT
+    git archive "${2:-HEAD}" proto | tar -x -C "$base"
+    buf breaking --against "$base/proto"
+    ;;
+  *) echo 'Usage: ./protocol generate | check [base-revision]' >&2; exit 2 ;;
+esac

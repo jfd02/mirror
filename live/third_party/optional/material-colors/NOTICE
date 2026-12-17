@@ -1,0 +1,5 @@
+Material Components for Android, com.google.android.material:material:1.14.0
+MaterialColors.java and ColorRoles.java adapted for Wasm.
+Copyright (C) 2018 The Android Open Source Project
+Copyright (C) 2021 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

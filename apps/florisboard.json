@@ -1,0 +1,29 @@
+{
+  "name": "florisboard",
+  "title": "FlorisBoard",
+  "root": "demo/florisboard",
+  "fetch": {
+    "git": "https://github.com/florisboard/florisboard.git",
+    "commit": "d92cf48825ef2d751c751b7f1838af9f87603ffb",
+    "into": "demo/florisboard"
+  },
+  "modules": [
+    ":app",
+    ":lib:snygg"
+  ],
+  "packages": [
+    "dev.patrickgold.florisboard",
+    "org.florisboard.lib.snygg"
+  ],
+  "render": {
+    "applications": {
+      ":app": "android.app.Application"
+    },
+    "gradleArgs": ["-x", ":lib:snygg:generateJsonSchema"]
+  },
+  "live": {
+    "exclude": [
+      "**/*Activity.kt"
+    ]
+  }
+}

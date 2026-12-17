@@ -1,0 +1,72 @@
+{
+  "name": "proton-mail",
+  "title": "Proton Mail",
+  "root": "demo/proton-mail",
+  "fetch": {
+    "git": "https://github.com/ProtonMail/android-mail.git",
+    "commit": "6694ad06b55ec4b823c0c2e89baa6b882701496f",
+    "into": "demo/proton-mail"
+  },
+  "modules": [
+    ":app",
+    ":mail-bugreport:presentation",
+    ":mail-byoe:presentation",
+    ":mail-category-view:presentation",
+    ":mail-common:presentation",
+    ":mail-composer:presentation",
+    ":mail-contact:presentation",
+    ":mail-content-search:presentation",
+    ":mail-detail:presentation",
+    ":mail-featureflags:presentation",
+    ":mail-label:presentation",
+    ":mail-legacy-migration:presentation",
+    ":mail-mailbox:presentation",
+    ":mail-message:presentation",
+    ":mail-notifications",
+    ":mail-nps:presentation",
+    ":mail-onboarding:presentation",
+    ":mail-padlocks:presentation",
+    ":mail-pin-lock:presentation",
+    ":mail-settings:presentation",
+    ":mail-sidebar:presentation",
+    ":mail-snooze:presentation",
+    ":mail-spotlight:presentation",
+    ":mail-tracking-protection:presentation",
+    ":mail-upselling:presentation",
+    ":presentation-compose",
+    ":shared:core:account-manager:presentation",
+    ":shared:core:account-recovery:presentation",
+    ":shared:core:auth:presentation",
+    ":shared:core:device-migration:presentation",
+    ":shared:core:humanverification:presentation",
+    ":shared:core:payment:presentation",
+    ":uicomponents"
+  ],
+  "packages": [
+    "ch.protonmail",
+    "me.proton"
+  ],
+  "live": {
+    "exclude": [
+      "**/*Activity.kt"
+    ]
+  },
+  "render": {
+    "variants": {
+      ":app": "AlphaDebug"
+    },
+    "applications": {
+      ":app": "android.app.Application"
+    },
+    "googleServicesJson": {
+      ":app": "config/google-services/dummy-google-services.json"
+    },
+    "sourceSets": {
+      ":app": [
+        "alpha",
+        "debugMenu",
+        "alphaDebug"
+      ]
+    }
+  }
+}

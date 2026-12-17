@@ -1,0 +1,424 @@
+// Injects the preview render harness into an Android app without touching its build files.
+// Driven by `mirror render`; every setting arrives as a -Pcanvas.* property.
+
+import org.gradle.api.artifacts.dsl.LockMode
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
+
+abstract class MirrorTextAgentArgument implements CommandLineArgumentProvider {
+    @InputFile
+    @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getJar()
+
+    @Override
+    Iterable<String> asArguments() {
+        ["-javaagent:${jar.get().asFile.path}".toString()]
+    }
+}
+
+def prop = { Project p, String key, String fallback -> (p.findProperty("canvas.$key") ?: fallback).toString() }
+
+def excludeTestSources = { Project p, List<String> taskNames ->
+    def patterns = prop(p, 'testSourceExcludes', '').split(',').findAll { it }
+    if (patterns.isEmpty()) return
+    // Gradle compiles all unit-test sources even though Mirror runs only the preview harness.
+    p.tasks.matching { it.name in taskNames }.configureEach { it.exclude(patterns) }
+}
+
+// Give each preview module its own agent tasks so Gradle's isolated projects can configure them.
+def registerTextAgent = { Project p, String harness ->
+    def asm = p.configurations.create('mirrorAgentAsm') {
+        canBeConsumed = false
+    }
+    p.dependencies.add(asm.name, 'org.ow2.asm:asm-commons:9.11.1')
+    def classes = p.tasks.register('compileMirrorTextAgent', JavaCompile) {
+        source(new File(harness, '../agent'))
+        classpath = asm
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-text-agent/classes')
+        sourceCompatibility = '17'
+        targetCompatibility = '17'
+        options.release = 17
+    }
+    p.tasks.register('mirrorTextAgent', Jar) {
+        archiveFileName = 'mirror-text-agent.jar'
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-text-agent')
+        from(classes)
+        from(asm.files.collect { p.zipTree(it) }) {
+            include 'org/objectweb/asm/**'
+        }
+        manifest.attributes('Premain-Class': 'mirror.agent.AndroidTextAgent')
+    }
+}
+
+def addHarnessSources = { sources, List<String> directories ->
+    if (sources == null) return
+    def kotlin = sources.kotlin ?: sources.java
+    directories.each { kotlin.addStaticSourceDirectory(it) }
+}
+
+def allowHarnessWarnings = { Project p, List<String> compileTasks ->
+    // The injected sources support several Compose versions, including APIs newer versions deprecate.
+    p.tasks.configureEach { task ->
+        if (task.name in compileTasks && task.hasProperty('compilerOptions')) {
+            task.compilerOptions.allWarningsAsErrors.set(false)
+        }
+    }
+}
+
+def isolateTestApplication = { Project p, String variant ->
+    p.tasks.configureEach { task ->
+        if (task.name != "merge${variant}UnitTestManifest") return
+        task.inputs.property('canvas.isolatedApplication', true)
+        task.doLast {
+            // Keep the test APK's resources and activities, but bypass the app's startup code.
+            for (def manifest : task.outputs.files.asFileTree.matching { include '**/AndroidManifest.xml' }.files) {
+                def xml = new groovy.xml.XmlParser(false, true).parse(manifest)
+                def application = xml.application[0]
+                def androidName = new groovy.namespace.QName('http://schemas.android.com/apk/res/android', 'name')
+                application.attributes().remove(androidName)
+                application.children().removeAll { it instanceof Node && it.name() in ['provider', 'receiver'] }
+                manifest.text = groovy.xml.XmlUtil.serialize(xml)
+            }
+        }
+    }
+}
+
+def registerLibcore = { Project p, String harness, components ->
+    // The agent adapters use Java 17 independently of the app's Java source level.
+    def classes = p.tasks.register('compileMirrorLibcore', JavaCompile) {
+        source(new File(harness, '../libcore'))
+        classpath = p.files(components.sdkComponents.bootClasspath)
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-libcore')
+        options.release = 17
+    }
+    def jar = p.tasks.register('mirrorLibcore', Jar) {
+        archiveFileName = 'mirror-libcore.jar'
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-libcore-jar')
+        from(classes)
+    }
+    p.files(jar.flatMap { it.archiveFile }).builtBy(jar)
+}
+
+def registerDiscoveryAndroidFramework = { Project p, String sdk ->
+    def framework = p.configurations.create('mirrorDiscoveryAndroidFramework') {
+        canBeConsumed = false
+        transitive = false
+    }
+    p.dependencies.add(framework.name, "org.robolectric:android-all:$sdk")
+    def discoveryClasses = [
+        'android/net/Uri.class', 'android/net/Uri$*.class', 'android/net/UriCodec.class',
+        'android/text/GetChars.class', 'android/text/GraphicsOperations.class',
+        'android/text/Spanned*.class', 'android/text/Spannable*.class',
+        'android/text/TextUtils*.class', 'android/text/NoCopySpan*.class', 'android/text/SpanWatcher.class',
+        'android/text/style/StyleSpan.class', 'android/util/EmptyArray.class', 'libcore/util/EmptyArray.class',
+        'com/android/internal/util/ArrayUtils.class', 'com/android/internal/util/GrowingArrayUtils.class',
+    ]
+    p.tasks.register('mirrorDiscoveryAndroidFramework', Jar) {
+        archiveFileName = 'mirror-discovery-android-framework.jar'
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-discovery')
+        inputs.property('discoveryClasses', discoveryClasses)
+        from({ p.zipTree(framework.singleFile) }) {
+            include discoveryClasses
+        }
+    }
+}
+
+def addHarnessDependencies = { Project p, String test, String main ->
+    // The injected test libraries can introduce transitive dependencies absent from the app's lockfiles.
+    if (prop(p, 'lenientDependencyLocks', '0') == '1') {
+        p.dependencyLocking.lockMode.set(LockMode.LENIENT)
+    }
+    // Old floor versions: AndroidX atomic-group constraints lift them to the app's Compose version.
+    p.dependencies.add(test, 'org.robolectric:robolectric:' + prop(p, 'robolectric', '4.18.1'))
+    p.dependencies.add(test, 'io.github.sergio-sastre.ComposablePreviewScanner:android:' + prop(p, 'previewScanner', '0.11.1'))
+    // The multiplatform preview scanner also compiles against the scanner's ClassGraph types.
+    p.dependencies.add(test, 'io.github.classgraph:classgraph:4.8.184')
+    p.dependencies.add(test, 'androidx.compose.ui:ui-test-junit4:1.6.0')
+    p.dependencies.add(test, 'androidx.compose.ui:ui-tooling-data:1.6.0')
+    // The preview frame needs Compose Foundation even in feature modules that only expose UI primitives.
+    p.dependencies.add(test, 'androidx.compose.foundation:foundation:1.6.0')
+    // Library modules can use Compose without depending on ComponentActivity.setContent.
+    p.dependencies.add(test, 'androidx.activity:activity-compose:1.8.1')
+    // Older Espresso releases look for InputManager.getInstance(), which new Android SDKs removed.
+    p.dependencies.add(test, 'androidx.test.espresso:espresso-core:3.7.0')
+    p.dependencies.add(test, 'junit:junit:4.13.2')
+    // An isolated library preview may need resources normally supplied by the application's dependencies.
+    prop(p, 'testDependencies', '').split(',').findAll { it }.each { p.dependencies.add(test, it) }
+    p.dependencies.add(main, 'androidx.compose.ui:ui-test-manifest:1.6.0')
+    if (prop(p, 'discoveryAndroidSdk', '')) {
+        // JUnit discovers provider values before the Robolectric sandbox loads the Android framework.
+        def framework = p.tasks.named('mirrorDiscoveryAndroidFramework', Jar)
+        p.dependencies.add(test.replace('Implementation', 'RuntimeOnly'), p.files(framework.flatMap { it.archiveFile }).builtBy(framework))
+    }
+}
+
+// Scope the application override to this module's harness tests, leaving its manifest intact.
+def registerApplicationConfig = { Project p, String application ->
+    def directory = p.layout.buildDirectory.dir('mirror-robolectric')
+    def config = p.tasks.register('mirrorRobolectricConfig', WriteProperties) {
+        destinationFile.set(directory.map { it.file('mirror/render/robolectric.properties') })
+        property('application', application)
+    }
+    // AGP can filter resource directories out of the test runtime. Keep the override in a JAR.
+    def configJar = p.tasks.register('mirrorRobolectricConfigJar', Jar) {
+        dependsOn(config)
+        from(directory)
+        archiveFileName = 'mirror-robolectric.jar'
+        destinationDirectory = p.layout.buildDirectory.dir('mirror-robolectric-jar')
+    }
+    p.files(configJar.flatMap { it.archiveFile }).builtBy(configJar)
+}
+
+def usePreviewRunner = { Test t ->
+    // Apply after AGP's unit-test conventions. Robolectric's preview suite uses JUnit 4.
+    t.useJUnit()
+    return kotlin.Unit.INSTANCE
+}
+
+def configureRenderTest = { Project p, Test t, String module, String namespace, textAgent, boolean multiModule ->
+    def out = prop(p, 'out', new File(p.buildDir, 'mirror').path)
+    def shards = prop(p, 'shards', '4').toInteger()
+    def agentFile = textAgent.flatMap { it.archiveFile }
+    t.filter.includeTestsMatching('mirror.render.*')
+    t.filter.excludeTestsMatching('mirror.render.Serve')
+    if (!prop(p, 'graphicsFixtures', '')) t.filter.excludeTestsMatching('mirror.render.GraphicsNativeRecorder')
+    if (!prop(p, 'textFixtures', '')) t.filter.excludeTestsMatching('mirror.render.AndroidTextTest')
+    if (!prop(p, 'windowFixtures', '')) t.filter.excludeTestsMatching('mirror.render.PreviewWindowsTest')
+    t.filter.failOnNoMatchingTests = false
+    t.ignoreFailures = true
+    t.maxParallelForks = shards
+    t.forkEvery = 0
+    t.maxHeapSize = prop(p, 'heap', '3g')
+    t.outputs.upToDateWhen { false }
+    t.outputs.cacheIf { false }
+    t.environment('TZ', 'UTC')
+    t.jvmArgs('-Duser.language=en', '-Duser.country=US', '-Duser.timezone=UTC', '-Dfile.encoding=UTF-8')
+    t.dependsOn(textAgent)
+    def agentArgument = p.objects.newInstance(MirrorTextAgentArgument)
+    agentArgument.jar.set(agentFile)
+    t.jvmArgumentProviders.add(agentArgument)
+    t.systemProperty('canvas.useDefaultApplication', prop(p, 'useDefaultApplication', 'false'))
+    t.systemProperty('canvas.excludeReceivers', prop(p, 'excludeReceivers', ''))
+    if (prop(p, 'discoveryAndroidSdk', '')) t.systemProperty('canvas.discoveryAndroid', 'true')
+    t.systemProperty('robolectric.graphicsMode', 'NATIVE')
+    t.systemProperty('robolectric.pixelCopyRenderMode', prop(p, 'renderMode', 'hardware'))
+    t.systemProperty('robolectric.logging.enabled', 'false')
+    t.systemProperty('canvas.out', out)
+    t.systemProperty('canvas.shards', shards.toString())
+    // A module can carry another preview module on its test classpath. A package override
+    // for the current Gradle project keeps those modules from rendering the same previews.
+    t.systemProperty('canvas.packages', prop(p, "packages.${module}", prop(p, 'packages', namespace)))
+    t.systemProperty('canvas.appPackages', prop(p, 'packages', namespace))
+    t.systemProperty('canvas.mediaQuery', prop(p, "mediaQuery.${module}", 'false'))
+    t.systemProperty('canvas.sources', prop(p, 'sources', ''))
+    t.systemProperty('canvas.only', prop(p, 'only', ''))
+    t.systemProperty('canvas.theme', prop(p, 'theme', ''))
+    t.systemProperty('canvas.themeNight', prop(p, 'themeNight', ''))
+    t.systemProperty('canvas.text', prop(p, 'text', '0'))
+    t.systemProperty('canvas.textSamples', prop(p, 'textSamples', new File(new File(out).parentFile, 'text/samples').path))
+    t.systemProperty('canvas.graphicsFixtures', prop(p, 'graphicsFixtures', ''))
+    t.systemProperty('canvas.module', module)
+    // Dependencies can also contain previews. Write each ID only from its own test module.
+    if (multiModule) {
+        t.systemProperty('canvas.moduleBuildDir', p.layout.buildDirectory.get().asFile.canonicalPath)
+    }
+    t.testLogging { events 'failed' }
+}
+
+gradle.beforeProject { Project p ->
+    def modules = prop(p, 'modules', ':app').split(',')*.trim()
+    def module = p.hasProperty('buildTreePath') ? p.buildTreePath : p.path
+    if (!modules.contains(module)) return
+    def harness = prop(p, 'harness', '')
+    def testCompileVersions = prop(p, 'testCompileVersions', '')
+    if (testCompileVersions) {
+        // Robolectric runs with its current libraries. The app's Kotlin compiler can need older metadata for tests.
+        p.configurations.configureEach { configuration ->
+            if (configuration.name.endsWith('UnitTestCompileClasspath') || configuration.name == 'androidHostTestCompileClasspath') {
+                configuration.resolutionStrategy.force(*testCompileVersions.split(','))
+            }
+        }
+    }
+
+    // Preview composition is isolated by default. A module can select its own application.
+    def isolated = module in prop(p, 'isolatedApplication', '').split(',')
+    def application = isolated ? 'android.app.Application' : prop(p, "application.${module}", 'android.app.Application')
+    def applicationConfig = registerApplicationConfig(p, application)
+    def discoveryAndroidSdk = prop(p, 'discoveryAndroidSdk', '')
+    if (discoveryAndroidSdk) registerDiscoveryAndroidFramework(p, discoveryAndroidSdk)
+
+    def testRuntimeVersions = prop(p, 'testRuntimeVersions', '')
+    if (testRuntimeVersions) {
+        // Resolve compatibility overrides only on the unit-test runtime used by the renderer.
+        p.configurations.configureEach { configuration ->
+            if (configuration.name.endsWith('UnitTestRuntimeClasspath') || configuration.name == 'androidHostTestRuntimeClasspath') {
+                configuration.resolutionStrategy.force(*testRuntimeVersions.split(','))
+            }
+        }
+    }
+
+    def directories = [harness, new File(harness, '../../text/common').canonicalPath]
+    def host = prop(p, "host.${module}", '')
+    if (host) directories.add(host)
+    // Only the render service needs the JDK HTTP server module.
+    if (prop(p, 'serve', 'false').toBoolean() || gradle.startParameter.taskNames.any { it.endsWith('mirrorServeSpec') }) {
+        directories.add(new File(harness, '../serve').canonicalPath)
+    }
+    // A flavored app may select a different task suffix from its library modules.
+    def variant = prop(p, "variant.${module}", prop(p, 'variant', 'Debug'))
+    def testVariant = variant[0].toLowerCase() + variant.substring(1)
+    // Robolectric supplies host Conscrypt. The Android AAR ships the same classes with Android-only JNI.
+    p.configurations.configureEach { configuration ->
+        if (configuration.name == "${testVariant}UnitTestRuntimeClasspath" ||
+            configuration.name == 'androidHostTestRuntimeClasspath') {
+            configuration.exclude(group: 'org.conscrypt', module: 'conscrypt-android')
+        }
+    }
+    // App conventions can set compiler options after applying the Android plugin.
+    // Keep their warning policy for production tasks and use JUnit 4 for injected suites.
+    p.afterEvaluate {
+        allowHarnessWarnings(p, ["compile${variant}UnitTestKotlin".toString(), 'compileAndroidHostTest', 'compileAndroidHostTestKotlin'])
+        p.tasks.withType(Test).configureEach { Test task ->
+            if (task.name == "test${variant}UnitTest" || task.name == 'testAndroidHostTest') task.useJUnit()
+        }
+    }
+
+    p.pluginManager.withPlugin('com.android.kotlin.multiplatform.library') {
+        excludeTestSources(p, ['compileAndroidHostTest', 'compileAndroidHostTestJavaWithJavac'])
+        def components = p.extensions.getByName('androidComponents')
+        def libcore = registerLibcore(p, harness, components)
+        // The KMP plugin prepares the host-test resources from the compilation DSL.
+        p.extensions.getByName('kotlin').targets.configureEach { target ->
+            target.compilations.configureEach { compilation ->
+                if (compilation.hasProperty('includeAndroidResources')) compilation.includeAndroidResources = true
+            }
+        }
+        components.finalizeDsl({ dsl ->
+            // Some AGP versions choose host-test resource tasks from the DSL before reading the variant builder.
+            // Update the existing configuration because a second withHostTest call would replace its options.
+            def hostOptions = 'getAndroidTestOnJvmOptions$gradle_core'
+            if (dsl.metaClass.respondsTo(dsl, hostOptions)) dsl."$hostOptions"()?.setIncludeAndroidResources(true)
+        } as Action)
+        components.beforeVariants(components.selector().all()) { builder ->
+            def hostTest = builder.hostTests['UnitTest']
+            if (hostTest != null) hostTest.includeAndroidResources = true
+        }
+        components.onVariants(components.selector().all()) { v ->
+            def hostTest = v.hostTests['UnitTest']
+            if (hostTest == null) return
+            addHarnessSources(hostTest.sources, directories)
+            addHarnessDependencies(p, 'androidHostTestImplementation', 'androidMainImplementation')
+            p.dependencies.add('androidHostTestRuntimeOnly', applicationConfig)
+            p.dependencies.add('androidHostTestRuntimeOnly', libcore)
+            def textAgent = registerTextAgent(p, harness)
+            def hostTestTask = 'testAndroidHostTest'
+            p.tasks.withType(Test).configureEach { Test t ->
+                if (t.name != hostTestTask) return
+                configureRenderTest(p, t, module, v.namespace.get(), textAgent, modules.size() > 1)
+            }
+            if (hostTest.metaClass.respondsTo(hostTest, 'configureTestTask')) {
+                hostTest.configureTestTask(usePreviewRunner)
+            }
+            // Expose the CLI's task name for the single Android library variant.
+            p.tasks.register('test' + variant + 'UnitTest') { dependsOn(hostTestTask) }
+        }
+    }
+
+    ['com.android.application', 'com.android.library'].each { id ->
+        p.pluginManager.withPlugin(id) {
+            excludeTestSources(p, ['compile' + variant + 'UnitTestKotlin', 'compile' + variant + 'UnitTestJavaWithJavac'])
+            def out = prop(p, 'out', new File(p.buildDir, 'mirror').path)
+            def android = p.extensions.getByName('android')
+            def components = p.extensions.getByName('androidComponents')
+            def minSdk = p.providers.gradleProperty("canvas.minSdk.${module}").orNull?.toInteger()
+
+            android.testOptions.unitTests.includeAndroidResources = true
+            components.finalizeDsl {
+                // A convention plugin may disable unit tests when the module has no src/test.
+                // Register after its variant callbacks so the variant with the injected harness can run.
+                components.beforeVariants(components.selector().withName(variant.uncapitalize())) { builder ->
+                    // Standalone host tests can need a higher resource-linking floor than the app's minimum.
+                    if (minSdk != null && builder.minSdkPreview == null && (builder.minSdk ?: 0) < minSdk) {
+                        builder.minSdk = minSdk
+                    }
+                    if (builder.hasProperty('hostTests')) {
+                        def unitTest = builder.hostTests['UnitTest']
+                        if (unitTest != null) unitTest.enable = true
+                    } else if (builder.hasProperty('enableUnitTest')) {
+                        builder.enableUnitTest = true
+                    }
+                }
+            }
+            def kotlinTestSets = ['org.jetbrains.kotlin.android': 'test', 'org.jetbrains.kotlin.multiplatform': 'androidUnitTest']
+            kotlinTestSets.each { plugin, testSet ->
+                p.pluginManager.withPlugin(plugin) {
+                    // Standalone KGP needs the directories on its Kotlin source set before AGP configures the tests.
+                    p.extensions.getByName('kotlin').sourceSets.matching { it.name == testSet }.configureEach { sourceSet ->
+                        directories.each { sourceSet.kotlin.srcDir(it) }
+                    }
+                }
+            }
+            components.onVariants(components.selector().all()) { v ->
+                def unitTest = v.hasProperty('unitTest') ? v.unitTest : null
+                if (unitTest == null) return
+                if (!kotlinTestSets.keySet().any { p.pluginManager.hasPlugin(it) }) {
+                    addHarnessSources(unitTest.sources, directories)
+                }
+                // Newer AGP test conventions can run after the project's afterEvaluate callbacks.
+                if (unitTest.metaClass.respondsTo(unitTest, 'configureTestTask')) {
+                    unitTest.configureTestTask(usePreviewRunner)
+                }
+            }
+            p.pluginManager.withPlugin('org.jetbrains.kotlin.android') {
+                // Legacy Kotlin Android compiles its own source sets instead of AGP's Kotlin variant sources.
+                p.tasks.configureEach { task ->
+                    if (task.name == "compile${variant}UnitTestKotlin") {
+                        task.source(*directories)
+                    }
+                }
+            }
+            if (isolated) isolateTestApplication(p, variant)
+
+            addHarnessDependencies(p, 'testImplementation', 'debugImplementation')
+            // Declare the override before Gradle snapshots the worker's runtime classpath.
+            p.dependencies.add('testRuntimeOnly', applicationConfig)
+
+            // Keep the agent on the worker JVM's agent path instead of the app's runtime classpath.
+            def textAgent = registerTextAgent(p, harness)
+            p.dependencies.add('testRuntimeOnly', registerLibcore(p, harness, components))
+            p.tasks.withType(Test).configureEach { Test t ->
+                // Legacy Android tests can use an older toolchain than Robolectric's Android SDK.
+                // AGP finalizes the launcher for Android KMP host tests before the harness configures them.
+                t.javaLauncher.set(p.extensions.getByType(JavaToolchainService).launcherFor {
+                    languageVersion.set(JavaLanguageVersion.of(Math.max(21, Runtime.version().feature())))
+                })
+                configureRenderTest(p, t, module, android.namespace ?: '', textAgent, modules.size() > 1)
+            }
+
+            // `mirror serve` starts the render service itself, as a plain JVM with this test task's exact setup,
+            // so Gradle stays free to recompile while it runs. Each selected module has its own spec.
+            p.tasks.register('mirrorServeSpec') { task ->
+                def t = p.tasks.getByName("test${variant}UnitTest") as Test
+                task.dependsOn(t.classpath, textAgent)
+                task.outputs.upToDateWhen { false }
+                task.doLast {
+                    def classes = ["compile${variant}Kotlin", "compile${variant}JavaWithJavac"]
+                        .collect { p.tasks.findByName(it) }.findAll { it != null && it.hasProperty('destinationDirectory') }
+                        .collect { it.destinationDirectory.get().asFile.path }
+                    def spec = [
+                        java      : t.javaLauncher.get().executablePath.asFile.path,
+                        jvmArgs   : t.allJvmArgs,
+                        classpath : t.classpath.files*.path,
+                        workingDir: t.workingDir.path,
+                        environment: [TZ: 'UTC'],
+                        classes   : classes,
+                        compile   : "${p.path == ':' ? '' : p.path}:compile${variant}Kotlin",
+                    ]
+                    def f = new File(out, "serve-${modules.indexOf(module)}.json")
+                    f.parentFile.mkdirs()
+                    f.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(spec))
+                }
+            }
+        }
+    }
+}

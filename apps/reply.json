@@ -1,0 +1,26 @@
+{
+  "name": "reply",
+  "title": "Reply",
+  "root": "demo/compose-samples/Reply",
+  "fetch": {
+    "git": "https://github.com/android/compose-samples.git",
+    "commit": "924e1b5587f54f1a8b48c39aee0f30c2f503f97d",
+    "sparse": [
+      "Reply"
+    ],
+    "into": "demo/compose-samples"
+  },
+  "modules": [
+    ":app"
+  ],
+  "packages": [
+    "com.example.reply"
+  ],
+  "live": {
+    "namespace": "com.example.reply",
+    "include": [
+      "com/example/reply/**"
+    ],
+    "exclude": []
+  }
+}

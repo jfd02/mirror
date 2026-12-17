@@ -1,0 +1,22 @@
+{
+  "name": "seal",
+  "title": "Seal",
+  "root": "demo/seal",
+  "fetch": {
+    "git": "https://github.com/JunkFood02/Seal.git",
+    "commit": "5a4f5fb920e668424b4ffffa321d36f269c2e019",
+    "sparse": ["app", "buildSrc", "color", "gradle"],
+    "into": "demo/seal"
+  },
+  "modules": [":app"],
+  "packages": ["com.junkfood.seal"],
+  "render": {
+    "variants": {":app": "GenericDebug"},
+    "useDefaultApplication": true,
+    "excludeReceivers": ["com.junkfood.seal.NotificationActionReceiver"]
+  },
+  "live": {
+    "namespace": "com.junkfood.seal",
+    "exclude": ["**/MainActivity.kt"]
+  }
+}

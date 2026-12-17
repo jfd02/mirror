@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="canvas-verify-worker" content="1">
+<title>Preview · Mirror</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  #root { position: relative; }
+  #status { position: absolute; top: 8px; left: 8px; font: 12px -apple-system, sans-serif; color: #888; }
+  /* Design frames share this input root. The replay canvas may be nested or absent.
+     Preserve trailing spaces so the contenteditable caret stays after a typed space. */
+  #root > .compose-backing-field {
+    position: absolute;
+    left: calc(var(--compose-internal-web-backing-input-left) * 1px);
+    top: calc(var(--compose-internal-web-backing-input-top) * 1px);
+    width: calc(var(--compose-internal-web-backing-input-width) * 1px);
+    height: calc(var(--compose-internal-web-backing-input-height) * 1px);
+    overflow: hidden;
+    white-space: pre;
+    color: transparent;
+    caret-color: transparent;
+    outline: none;
+    z-index: -1;
+  }
+</style>
+</head>
+<body>
+<div id="root"><div id="status">Loading preview…</div></div>
+<script>
+  const liveSource = 'live.js';
+  // ?clock=ms: deterministic animation time, for comparing with the JVM render, whose frozen clock is advanced ms
+  // after composition in 16 ms frames. Here too: from the first frame, every browser frame is exactly 16 ms later
+  // (performance.now() and the requestAnimationFrame timestamp Compose animates by), until ms, then time stops.
+  (() => {
+    const ms = new URLSearchParams(location.search).get('clock');
+    if (ms === null) return;
+    // Compose's Android test clock rounds advanceTimeBy up to a whole frame.
+    const frameMs = 16, cap = Math.ceil(+ms / frameMs) * frameMs;
+    const real = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window);
+    let start = null, frames = 0, lastTick = null;
+    const now = () => start === null ? real() : start + Math.min(frames * frameMs, cap);
+    window.__startClock = () => { if (start === null) start = real(); };
+    window.__previewElapsedMillis = () => start === null ? 0 : Math.min(frames * frameMs, cap);
+    window.__clockDone = () => start !== null && frames * frameMs >= cap;
+    performance.now = now;
+    window.requestAnimationFrame = (cb) => raf((tick) => {
+      if (start !== null && tick !== lastTick) { lastTick = tick; frames++; }
+      cb(now());
+    });
+  })();
+  window.addEventListener('error', (e) => {
+    const status = document.getElementById('status');
+    if (status) status.textContent = 'Preview failed: ' + e.message;
+  });
+</script>
+<script type="module">
+  let loading;
+  const loadApp = () => {
+    if (loading) return;
+    loading = document.createElement('script');
+    loading.src = liveSource;
+    loading.addEventListener('error', () => {
+      const status = document.getElementById('status');
+      if (status) status.textContent = 'Could not load the preview';
+    });
+    document.head.appendChild(loading);
+  };
+  const params = new URLSearchParams(location.search);
+  if (params.get('replay') === '1') {
+    try {
+      const manifest = window.parent.boardManifest ?? await (await fetch('../manifest.json')).json();
+      const { startReplay } = await import('../board-replay.mjs');
+      startReplay(document.getElementById('root'), manifest, loadApp);
+    } catch (error) {
+      console.warn('Could not prepare board replay', error);
+      loadApp();
+    }
+  } else if (params.get('check') === '1') {
+    const manifest = await (await fetch('../manifest.json')).json();
+    window.boardManifest = manifest;
+    if (manifest.pictures) {
+      const { pictureReader } = await import('../board-pictures.mjs');
+      window.readBoardPicture = pictureReader(manifest);
+    }
+    loadApp();
+  } else {
+    loadApp();
+  }
+</script>
+</body>
+</html>

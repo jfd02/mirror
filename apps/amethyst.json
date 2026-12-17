@@ -1,0 +1,18 @@
+{
+  "name": "amethyst",
+  "title": "Amethyst",
+  "root": "demo/amethyst",
+  "fetch": {
+    "git": "https://github.com/vitorpamplona/amethyst.git",
+    "commit": "5bb6328548eabb45a7d16bcb0f4704541fdff56b",
+    "into": "demo/amethyst"
+  },
+  "modules": [":commonsUI", ":amethyst"],
+  "packages": ["com.vitorpamplona.amethyst"],
+  "variants": {":amethyst": "FdroidDebug"},
+  "isolatedApplication": [":amethyst"],
+  "live": {
+    "include": ["com/vitorpamplona/amethyst/**"],
+    "exclude": ["**/*Activity.kt"]
+  }
+}

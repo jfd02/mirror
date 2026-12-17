@@ -1,0 +1,17 @@
+{
+  "name": "read-you",
+  "title": "Read You",
+  "root": "demo/read-you",
+  "fetch": {
+    "git": "https://github.com/ReadYouApp/ReadYou.git",
+    "commit": "d2b979ccad9a3e54b9499929a9dc2824578b0fd9",
+    "into": "demo/read-you"
+  },
+  "modules": [":app"],
+  "packages": ["me.ash.reader"],
+  "variants": {":app": "GithubDebug"},
+  "live": {
+    "include": ["me/ash/reader/**"],
+    "exclude": ["**/MainActivity.kt"]
+  }
+}

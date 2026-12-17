@@ -1,0 +1,242 @@
+syntax = "proto3";
+
+package designcanvas.v1;
+
+option go_package = "designcanvas/server/gen/designcanvas/v1;canvasv1";
+
+// One board per app. Presence lives in memory; comments persist in SQLite.
+service CanvasService {
+  rpc Join(JoinRequest) returns (JoinResponse);
+  // Starts with a Snapshot, then streams every change on the board until the client goes away.
+  rpc Watch(WatchRequest) returns (stream Event);
+  rpc Ping(PingRequest) returns (PingResponse);
+  rpc Rename(RenameRequest) returns (RenameResponse);
+  rpc MoveCursor(MoveCursorRequest) returns (MoveCursorResponse);
+  rpc AddComment(AddCommentRequest) returns (AddCommentResponse);
+  rpc EditComment(EditCommentRequest) returns (EditCommentResponse);
+  rpc React(ReactRequest) returns (ReactResponse);
+  rpc ReadThread(ReadThreadRequest) returns (ReadThreadResponse);
+  rpc ResolveComment(ResolveCommentRequest) returns (ResolveCommentResponse);
+  rpc DeleteComment(DeleteCommentRequest) returns (DeleteCommentResponse);
+  rpc GetShareLinks(GetShareLinksRequest) returns (GetShareLinksResponse);
+}
+
+message User {
+  string id = 1;
+  string name = 2;
+  string color = 3;
+}
+
+// Board coordinates are dp on the board; preview_id/px/py pin the point to a tile when it is over one.
+message Cursor {
+  string user_id = 1;
+  double x = 2;
+  double y = 3;
+  string preview_id = 4;
+  double px = 5;
+  double py = 6;
+  int64 at_ms = 7;
+  Viewport viewport = 8;
+  string selection = 9;
+  bool hidden = 10;
+  // New clients send fractions within a preview or the one-based section.
+  // Original x/y remain usable by clients without a matching layout.
+  uint32 section = 11;
+  bool relative = 12;
+}
+
+// World-space centre and CSS pixels per board unit.
+message Viewport {
+  double x = 1;
+  double y = 2;
+  double zoom = 3;
+  // Empty on the full canvas. Coordinates are local to this feature.
+  string feature = 4;
+  string theme = 5;
+  string device = 6;
+  string font_scale = 7;
+  string locale = 8;
+}
+
+message Comment {
+  string id = 1;
+  string board = 2;
+  string author_id = 3;
+  string author_name = 4;
+  string author_color = 5;
+  // Anchored to a tile: px/py are dp inside the preview, so the pin follows the tile when layout changes.
+  string preview_id = 6;
+  double px = 7;
+  double py = 8;
+  // Fallback when not over a tile.
+  double x = 9;
+  double y = 10;
+  string body = 11;
+  bool resolved = 12;
+  string resolved_by = 13;
+  int64 created_ms = 14;
+  int64 resolved_ms = 15;
+  // Replies point at the thread's first comment.
+  string parent_id = 16;
+  // Render hash of the tile when the comment was written; a different hash now means the UI changed since.
+  string preview_hash = 17;
+  // For background pins without a preview anchor.
+  string feature = 18;
+  string theme = 19;
+  Review review = 20;
+}
+
+// Fractions in the frame, plus the exact point within the recorded element.
+message PinAnchor {
+  double x = 1;
+  double y = 2;
+  string path = 3;
+  double element_x = 4;
+  double element_y = 5;
+}
+
+message Reaction {
+  string user_id = 1;
+  string emoji = 2;
+}
+
+message Mention {
+  string user_id = 1;
+  string name = 2;
+}
+
+message Review {
+  PinAnchor anchor = 1;
+  repeated Mention mentions = 2;
+  repeated Reaction reactions = 3;
+  int64 edited_ms = 4;
+}
+
+message EditCommentRequest {
+  string session = 1;
+  string id = 2;
+  string body = 3;
+  repeated Mention mentions = 4;
+}
+
+message EditCommentResponse {
+  Comment comment = 1;
+}
+
+message ReactRequest {
+  string session = 1;
+  string id = 2;
+  string emoji = 3;
+  bool active = 4;
+}
+
+message ReactResponse {
+  Comment comment = 1;
+}
+
+message ThreadRead {
+  string id = 1;
+  int64 through_ms = 2;
+}
+
+message ReadThreadRequest {
+  string session = 1;
+  ThreadRead read = 2;
+}
+
+message ReadThreadResponse {
+}
+
+message Snapshot {
+  User self = 1;
+  repeated User users = 2;
+  repeated Cursor cursors = 3;
+  repeated Comment comments = 4;
+  int64 server_ms = 5;
+  repeated User reviewers = 6;
+  repeated ThreadRead reads = 7;
+}
+
+message Event {
+  oneof kind {
+    Snapshot snapshot = 1;
+    User joined = 2;
+    string left_user_id = 3;
+    Cursor cursor = 4;
+    Comment comment = 5;
+    string deleted_comment_id = 6;
+    ThreadRead read = 7;
+  }
+}
+
+message JoinRequest {
+  string board = 1;
+  string name = 2;
+  // Previously a public id. Ignored since it cannot prove ownership.
+  string user_id = 3 [deprecated = true];
+  // Private, random 128-bit hex key. Never returned to viewers.
+  string identity_key = 4;
+}
+
+message JoinResponse {
+  User user = 1;
+  string session = 2;
+}
+
+message WatchRequest {
+  string session = 1;
+}
+
+message PingRequest {
+  string session = 1;
+}
+
+message PingResponse {}
+
+message RenameRequest {
+  string session = 1;
+  string name = 2;
+}
+
+message RenameResponse {}
+
+message MoveCursorRequest {
+  string session = 1;
+  Cursor cursor = 2;
+}
+
+message MoveCursorResponse {}
+
+message AddCommentRequest {
+  string session = 1;
+  Comment comment = 2;
+}
+
+message AddCommentResponse {
+  Comment comment = 1;
+}
+
+message ResolveCommentRequest {
+  string session = 1;
+  string id = 2;
+  bool resolved = 3;
+}
+
+message ResolveCommentResponse {
+  Comment comment = 1;
+}
+
+message DeleteCommentRequest {
+  string session = 1;
+  string id = 2;
+}
+
+message DeleteCommentResponse {}
+
+message GetShareLinksRequest {
+  string board = 1;
+}
+
+message GetShareLinksResponse {
+  repeated string urls = 1;
+}

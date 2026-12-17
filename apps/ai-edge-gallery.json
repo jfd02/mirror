@@ -1,0 +1,16 @@
+{
+  "name": "ai-edge-gallery",
+  "title": "AI Edge Gallery",
+  "root": "demo/ai-edge-gallery/Android/src",
+  "fetch": {
+    "git": "https://github.com/google-ai-edge/gallery.git",
+    "commit": "515ae86ad49c2a77b5aa2dccceaed127bd475317",
+    "sparse": ["Android", "model_allowlists"],
+    "into": "demo/ai-edge-gallery"
+  },
+  "modules": [":app"],
+  "packages": ["com.google.ai.edge.gallery"],
+  "live": {
+    "include": ["**/ui/common/chat/DataCard.kt", "**/ui/theme/**"]
+  }
+}

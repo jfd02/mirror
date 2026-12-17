@@ -1,0 +1,7 @@
+// Translated from frameworks/base/core/java/android/text/style/ParagraphStyle.java (android-17.0.0_r2).
+// Modified for Mirror’s WebAssembly runtime.
+// Copyright (C) 2006 The Android Open Source Project
+// SPDX-License-Identifier: Apache-2.0
+package android.text.style
+
+interface ParagraphStyle

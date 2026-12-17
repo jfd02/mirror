@@ -1,0 +1,26 @@
+{
+  "name": "bitwarden",
+  "title": "Bitwarden",
+  "root": "demo/bitwarden",
+  "fetch": {
+    "git": "https://github.com/bitwarden/android.git",
+    "commit": "cf7bf367b0600ed4438cb61ab356f94e950f7734",
+    "into": "demo/bitwarden"
+  },
+  "modules": [":app", ":authenticator", ":testharness", ":ui"],
+  "packages": ["com.x8bit.bitwarden", "com.bitwarden.authenticator", "com.bitwarden.testharness", "com.bitwarden.ui"],
+  "render": {
+    "variants": { ":app": "StandardDebug" }
+  },
+  "localMavenRepositories": [
+    {
+      "path": "deps/bitwarden-sdk/maven",
+      "coordinates": ["com.bitwarden:sdk-android:4.0.0-10849-569e7756"]
+    }
+  ],
+  "live": {
+    "exclude": [
+      "**/MainActivity.kt"
+    ]
+  }
+}

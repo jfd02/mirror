@@ -1,0 +1,17 @@
+{
+  "name": "twine",
+  "title": "Twine",
+  "root": "demo/twine",
+  "fetch": {
+    "git": "https://github.com/msasikanth/twine.git",
+    "commit": "9ff6a8030556abe577db089c19c083da9ec5a20b",
+    "into": "demo/twine"
+  },
+  "modules": [":shared"],
+  "packages": ["dev.sasikanth.rss.reader"],
+  "renderTestSourceExcludes": ["**/ImageDataFetcherTest.kt"],
+  "live": {
+    "include": ["dev/sasikanth/**", "twine/shared/generated/resources/**"],
+    "exclude": ["**/*Activity.kt"]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "jetsnack",
+  "title": "Jetsnack",
+  "root": "demo/compose-samples/Jetsnack",
+  "fetch": {
+    "git": "https://github.com/android/compose-samples.git",
+    "commit": "924e1b5587f54f1a8b48c39aee0f30c2f503f97d",
+    "sparse": ["Jetsnack"],
+    "into": "demo/compose-samples"
+  },
+  "modules": [":app"],
+  "packages": ["com.example.jetsnack"],
+  "live": {
+    "namespace": "com.example.jetsnack",
+    "include": ["com/example/jetsnack/**"],
+    "exclude": ["com/example/jetsnack/widget/**", "**/MainActivity.kt"]
+  }
+}

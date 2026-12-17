@@ -1,0 +1,20 @@
+{
+  "name": "feeder",
+  "title": "Feeder",
+  "root": "demo/feeder",
+  "fetch": {
+    "git": "https://github.com/spacecowboy/Feeder.git",
+    "commit": "58e02fe62bc15d8e51ef2a4f55335df1e9e94c33",
+    "sparse": ["app", "gradle"],
+    "into": "demo/feeder"
+  },
+  "modules": [":app"],
+  "packages": ["com.nononsenseapps.feeder"],
+  "render": {
+    "variants": {":app": "FdroidDebug"}
+  },
+  "live": {
+    "namespace": "com.nononsenseapps.feeder",
+    "exclude": ["**/MainActivity.kt", "**/FeederApplication.kt", "**/widget/**"]
+  }
+}

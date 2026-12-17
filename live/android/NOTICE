@@ -1,0 +1,16 @@
+   =========================================================================
+   ==  NOTICE file corresponding to the section 4 d of                    ==
+   ==  the Apache License, Version 2.0,                                   ==
+   ==  in this case for the Android-specific code.                        ==
+   =========================================================================
+
+Android Code
+Copyright 2005-2008 The Android Open Source Project
+
+This product includes software developed as part of
+The Android Open Source Project (http://source.android.com).
+
+Mirror includes adaptations of the Android framework, Minikin, libcore,
+modules-utils and system/core from android-17.0.0_r2 and AndroidX Compose
+UI Text 1.13.1. The individual source files retain their upstream notices.
+SPDX-License-Identifier: Apache-2.0

@@ -1,0 +1,4 @@
+AndroidX Compose UI, androidx.compose.ui:ui-android:1.13.1
+Blur.kt adapted for the browser renderer.
+Copyright 2026 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

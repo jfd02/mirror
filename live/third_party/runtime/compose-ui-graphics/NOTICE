@@ -1,0 +1,4 @@
+AndroidX Compose UI Graphics, androidx.compose.ui:ui-graphics-android:1.13.1
+ProgressiveBlurEffectV33.android.kt adapted for Skia.
+Copyright 2026 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

@@ -1,0 +1,63 @@
+{
+  "name": "thunderbird",
+  "title": "Thunderbird",
+  "root": "demo/thunderbird-android",
+  "fetch": {
+    "git": "https://github.com/thunderbird/thunderbird-android.git",
+    "commit": "c456880c3470768531603958badc5c63895897f3",
+    "into": "demo/thunderbird-android"
+  },
+  "modules": [
+    ":components:ui:bolt",
+    ":core:ui:setting:impl-dialog",
+    ":feature:account:setup",
+    ":feature:mail:message:list:internal",
+    ":feature:mail:message:list:api",
+    ":feature:navigation:drawer:dropdown",
+    ":feature:funding:googleplay",
+    ":feature:account:server:settings",
+    ":feature:account:server:validation",
+    ":feature:account:common",
+    ":feature:account:avatar:impl",
+    ":feature:account:oauth",
+    ":feature:account:server:certificate",
+    ":feature:account:edit",
+    ":feature:account:settings:impl",
+    ":feature:debug-settings",
+    ":feature:migration:qrcode",
+    ":feature:onboarding:permissions",
+    ":feature:onboarding:welcome",
+    ":feature:onboarding:migration:thunderbird",
+    ":feature:funding:common",
+    ":feature:changelog:internal",
+    ":feature:mail:message:reader:impl",
+    ":feature:thundermail:internal",
+    ":core:featureflag",
+    ":core:ui:setting:component",
+    ":legacy:ui:legacy",
+    ":components:ui:catalog"
+  ],
+  "packages": [
+    "net.thunderbird",
+    "app.k9mail",
+    "com.fsck.k9"
+  ],
+  "render": {
+    "gradleArgs": [
+      "--max-workers=2",
+      "--no-parallel",
+      "--no-configuration-cache",
+      "-Dorg.gradle.unsafe.isolated-projects=false",
+      "--configure-on-demand"
+    ],
+    "applications": {
+      ":components:ui:catalog": "android.app.Application"
+    }
+  },
+  "live": {
+    "exclude": [
+      "**/*Activity.kt",
+      "**/glance/**"
+    ]
+  }
+}

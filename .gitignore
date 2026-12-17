@@ -1,0 +1,12 @@
+/demo/
+/out/
+build/
+.gradle/
+.kotlin/
+.DS_Store
+local.properties
+/board/server/bin/
+/.playwright-mcp/
+/.work/
+.playwright-mcp/
+/status/

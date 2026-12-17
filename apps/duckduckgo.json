@@ -1,0 +1,21 @@
+{
+  "name": "duckduckgo",
+  "title": "DuckDuckGo",
+  "root": "demo/duckduckgo",
+  "fetch": {
+    "git": "https://github.com/duckduckgo/Android.git",
+    "commit": "74e5d80c66891cc212684404db75f01b87fc0e26",
+    "into": "demo/duckduckgo"
+  },
+  "modules": [":design-system", ":design-system-internal", ":duckchat-internal"],
+  "moduleDirectories": {
+    ":design-system": "android-design-system/design-system",
+    ":design-system-internal": "android-design-system/design-system-internal",
+    ":duckchat-internal": "duckchat/duckchat-internal"
+  },
+  "packages": ["com.duckduckgo"],
+  "live": {
+    "include": ["com/duckduckgo/**"],
+    "exclude": ["**/*Activity.kt"]
+  }
+}

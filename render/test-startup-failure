@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$root/out"
+out=$(mktemp -d "$root/out/startup-failure.XXXXXX")
+id=com.example.jetsnack.ui.components.ButtonKt.ButtonPreview
+
+# Robolectric fails when it tries to instantiate the abstract class selected as the Application.
+cat >"$out/gradle-prefix" <<'EOF'
+#!/bin/bash
+exec "$@" '-Pcanvas.application.:app=android.app.IntentService'
+EOF
+chmod +x "$out/gradle-prefix"
+mkdir -p "$out/shots"
+touch "$out/shots/$id.png"
+
+MIRROR_GRADLE_PREFIX="$out/gradle-prefix" \
+    "$root/mirror" render jetsnack --output "$out" --shards 1 --only 'ButtonKt[.]ButtonPreview$'
+
+node - "$out" "$id" <<'NODE'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const [out, id] = process.argv.slice(2);
+const index = JSON.parse(fs.readFileSync(`${out}/index.json`, 'utf8'));
+const tree = JSON.parse(fs.readFileSync(`${out}/trees/${id}.json`, 'utf8'));
+assert.deepEqual(index.previews.map(preview => preview.id), [id]);
+assert.equal(tree.error, 'java.lang.InstantiationException');
+assert.equal(index.previews[0].error, tree.error);
+assert(tree.trace.some(frame => frame.includes('AndroidTestEnvironment')));
+assert(!fs.existsSync(`${out}/shots/${id}.png`));
+NODE

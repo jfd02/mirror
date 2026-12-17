@@ -1,0 +1,29 @@
+{
+  "name": "jetchat",
+  "title": "Jetchat",
+  "root": "demo/compose-samples/Jetchat",
+  "fetch": {
+    "git": "https://github.com/android/compose-samples.git",
+    "commit": "924e1b5587f54f1a8b48c39aee0f30c2f503f97d",
+    "sparse": [
+      "Jetchat"
+    ],
+    "into": "demo/compose-samples"
+  },
+  "modules": [
+    ":app"
+  ],
+  "packages": [
+    "com.example.compose.jetchat"
+  ],
+  "live": {
+    "namespace": "com.example.compose.jetchat",
+    "include": [
+      "com/example/compose/jetchat/**"
+    ],
+    "exclude": [
+      "**/NavActivity.kt",
+      "**/widget/**"
+    ]
+  }
+}

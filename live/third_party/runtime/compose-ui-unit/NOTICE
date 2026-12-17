@@ -1,0 +1,5 @@
+AndroidX Compose UI Unit, androidx.compose.ui:ui-unit-android
+FontScaleConverterFactory and FontScaleConverterTable adapted to AndroidDensity.
+Reference for the scaling tables: 1.13.1.
+Copyright 2023 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

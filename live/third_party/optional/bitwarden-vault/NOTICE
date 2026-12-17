@@ -1,0 +1,6 @@
+Bitwarden SDK Kotlin bindings
+https://github.com/bitwarden/sdk-internal/tree/569e77563934bc7ad4a2d685c5bce2ed0e95c398/crates
+Adapted on 2026-12-15 for preview data from bitwarden-vault, bitwarden-generators,
+bitwarden-policies and bitwarden-send. This copy uses the GPL-3.0-only option.
+See LICENSE_GPL.txt. These types provide no SDK services.
+SPDX-License-Identifier: GPL-3.0-only

@@ -1,0 +1,76 @@
+// Ask the configured Android projects for their selected variants and merged manifests.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+def output = System.getProperty('canvas.schemes.output')
+if (output == null) return
+def request = new JsonSlurper().parseText(System.getProperty('canvas.schemes.request'))
+def projects = [:]
+def candidates = [:]
+gradle.beforeProject { Project project ->
+    if (gradle.parent != null) return
+    projects[project.path] = project
+    project.pluginManager.withPlugin('com.android.application') {
+        if (!request.modules.isEmpty() && !(project.path in request.modules)) return
+        def components = project.extensions.getByName('androidComponents')
+        def variants = []
+        candidates[project.path] = variants
+        components.onVariants(components.selector().all(), { variant ->
+            def type = Class.forName('com.android.build.api.artifact.SingleArtifact$MERGED_MANIFEST', true,
+                components.class.classLoader)
+            variants.add([variant: variant, manifest: variant.artifacts.get(type.getField('INSTANCE').get(null))])
+        } as Action)
+    }
+}
+
+gradle.projectsEvaluated {
+    if (gradle.parent != null) return
+    def applications = candidates.findResults { path, variants ->
+        def wanted = request.variants[path] ?: request.defaultVariant
+        def selected = variants.find { it.variant.name.equalsIgnoreCase(wanted) }
+        if (selected == null && !request.variants.containsKey(path) && wanted.equalsIgnoreCase('debug')) {
+            selected = variants.findAll { it.variant.debuggable }.sort { it.variant.name }.find() ?:
+                variants.min { it.variant.name }
+        }
+        selected == null ? null : [path, selected]
+    }.collectEntries { it }
+    gradle.rootProject.tasks.register('canvasSchemes') {
+        inputs.files(applications.values().collect { it.manifest })
+        doLast {
+            def modules = projects.values().collectEntries { project ->
+                def androidLibrary = project.pluginManager.hasPlugin('com.android.library') ||
+                    project.pluginManager.hasPlugin('com.android.kotlin.multiplatform.library')
+                def android = project.extensions.findByName('android')
+                def features = android?.hasProperty('buildFeatures') ? android.buildFeatures : null
+                def compose = project.pluginManager.hasPlugin('org.jetbrains.kotlin.plugin.compose') ||
+                    project.pluginManager.hasPlugin('org.jetbrains.compose') ||
+                    (features?.hasProperty('compose') && features.compose == true)
+                [(project.path): [directory: project.projectDir.absolutePath, library: androidLibrary,
+                    previewLibrary: androidLibrary && compose,
+                    test: project.pluginManager.hasPlugin('com.android.test'),
+                    application: project.pluginManager.hasPlugin('com.android.application')]]
+            }
+            def selected = applications.collectEntries { path, data ->
+                def variant = data.variant
+                def visited = [] as Set
+                def libraries = [:]
+                def queue = new ArrayDeque(variant.runtimeConfiguration.incoming.resolutionResult.root.dependencies)
+                while (!queue.isEmpty()) {
+                    def edge = queue.removeFirst()
+                    if (!(edge instanceof ResolvedDependencyResult) || edge.constraint) continue
+                    def id = edge.selected.id
+                    if (!(id instanceof ProjectComponentIdentifier) || !visited.add(id)) continue
+                    def module = modules[id.buildTreePath]
+                    if (module?.library) {
+                        libraries[id.buildTreePath] = edge.resolvedVariant.displayName.replaceFirst(/(?:Api|Runtime)Elements.*$/, '')
+                    }
+                    if (module?.application != true) queue.addAll(edge.selected.dependencies)
+                }
+                [(path): [variant: variant.name, manifest: data.manifest.get().asFile.absolutePath, libraries: libraries]]
+            }
+            new File(output).text = JsonOutput.toJson([modules: modules, applications: selected])
+        }
+    }
+}

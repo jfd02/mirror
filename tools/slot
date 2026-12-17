@@ -1,0 +1,28 @@
+#!/bin/bash
+# Runs a heavy command (a Gradle build, a render) once one of the machine's build slots is free, so that many builds
+# can share one machine without every build running at once. Usage: tools/slot ./mirror live jetsnack
+# Slots: the number in ~/.cache/mirror-slots/limit (read on every pass, so it can change while builds
+# wait), else MIRROR_SLOTS, else 4; at most 5. A slot held by a process that has died is taken over.
+# Machine-local settings (Gradle home, temporary files) apply to every queued build.
+source "$(dirname "$0")/env.sh"
+DIR="$HOME/.cache/mirror-slots"
+mkdir -p "$DIR"
+waited=0
+while true; do
+  SLOTS=$(cat "$DIR/limit" 2>/dev/null || echo "${MIRROR_SLOTS:-4}")
+  [ "$SLOTS" -gt 5 ] 2>/dev/null && SLOTS=5  # hard ceiling: 32 GB of memory; heavy app builds take 4–6 GB each
+  for i in $(seq 1 "$SLOTS"); do
+    s="$DIR/slot$i"
+    if mkdir "$s" 2>/dev/null; then
+      echo $$ > "$s/pid"
+      trap 'rm -rf "$s"' EXIT INT TERM
+      [ $waited -gt 0 ] && echo "[slot] waited ${waited}s for build slot $i" >&2
+      "$@"
+      exit $?
+    fi
+    pid=$(cat "$s/pid" 2>/dev/null)
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then rm -rf "$s"; fi
+  done
+  [ $waited -eq 0 ] && echo "[slot] all $SLOTS build slots busy; waiting" >&2
+  sleep 5; waited=$((waited + 5))
+done

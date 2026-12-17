@@ -1,0 +1,460 @@
+:root {
+  --panel: 280px; --top: 48px; --details: min(348px, 95vw);
+  /* Panels share the canvas grey. Controls and cards float on it in white. */
+  --panel-bg: #ececed; --panel-line: #dfdfe2; --panel-hover: #e1e1e4; --active: #e9e9eb;
+  --float-line: #00000012; --float-shadow: 0 1px 2px #0000000d, 0 4px 14px #00000012;
+  --chrome: #fff; --chrome-line: #e1e3e7; --text: #20232b; --muted: #626975;
+  --accent: #1475d1; --focus: #e3f0ff; --focus-text: #085da9;
+  --purple: #7741bf; --danger: #ba303f; --hover: #f3f4f6; --current: #e7e9ed;
+  --surface: #ececed; --board-light: #ededf0; --board-dark: #18181b;
+  --shadow: 0 2px 5px #1017260c, 0 8px 28px #10172620;
+  font: 12px/1.4 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--board-light); }
+button {
+  font: inherit; color: inherit; background: #f4f4f5; border: 1px solid var(--chrome-line);
+  border-radius: 6px; padding: 4px 10px; cursor: pointer;
+}
+button:hover { background: #e4e4e7; }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.segments:not([hidden]) { display: flex; gap: 2px; }
+.segments button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+input[type=search], input:not([type]), textarea {
+  font: inherit; border: 1px solid var(--chrome-line); border-radius: 6px; padding: 5px 8px; outline: none; background: #fff; color: var(--text);
+}
+input:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #2563eb33; }
+.muted { color: var(--muted); }
+
+#people { display: flex; gap: 2px; }
+#avatars { gap: 2px; }
+.avatar {
+  width: 24px; height: 24px; border-radius: 50%; display: inline-grid; place-items: center; color: #fff;
+  font-size: 11px; font-weight: 600; border: 2px solid #fff; flex: none;
+}
+
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#stage.comment-mode #overlay { cursor: crosshair; }
+#stage.panning #overlay { cursor: grabbing; }
+.tile-renderer {
+  position: fixed; top: 0; left: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none;
+}
+
+aside {
+  position: fixed; inset: var(--top) 8px 8px auto; width: var(--details); z-index: 6;
+  overflow: auto; background: var(--chrome); border: 1px solid var(--float-line);
+  border-radius: 12px; box-shadow: var(--float-shadow);
+}
+#right-edge {
+  display: none; position: fixed; z-index: 7; top: var(--top); bottom: 8px; width: 6px;
+  right: calc(var(--details) + 5px); cursor: col-resize; touch-action: none;
+}
+#right-edge:has(~ aside:not([hidden])) { display: block; }
+#right-edge:hover, #right-edge:active, #panel-edge:hover, #panel-edge:active {
+  background: linear-gradient(90deg, transparent 2px,var(--accent) 2px 4px,transparent 4px);
+}
+#feature-list, #layers, aside, #thread-list, #boards, #roster, dialog {
+  scrollbar-width: thin; scrollbar-color: var(--chrome-line) transparent; overscroll-behavior: contain;
+}
+.panel-head { position: sticky; top: 0; display: flex; gap: 8px; align-items: center; height: 48px; flex: none; padding: 0 12px 0 16px; z-index: 1; font-size: 13px; background: var(--chrome); border-bottom: 1px solid var(--chrome-line); }
+.panel-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.close {
+  display: grid; place-items: center; border: 0; background: transparent; color: var(--muted);
+  width: 28px; height: 28px; padding: 0; flex: none;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.section { padding: 10px 12px; border-bottom: 1px solid var(--chrome-line); }
+.section h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.kv { display: grid; grid-template-columns: 92px 1fr; gap: 2px 8px; word-break: break-word; }
+.kv span:nth-child(odd) { color: var(--muted); }
+.chain { list-style: none; margin: 0; padding: 0; }
+.chain li { display: flex; justify-content: space-between; gap: 8px; padding: 2px 4px; border-radius: 4px; cursor: pointer; }
+.chain li:hover, .chain li.hot { background: #eff6ff; }
+.chain li .loc { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid #0003; vertical-align: -1px; margin-right: 4px; }
+.token { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; background: #f4f4f5; border-radius: 4px; padding: 0 4px; }
+.error { color: var(--danger); white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+dialog { color: var(--text); background: var(--chrome); border: 1px solid var(--chrome-line); border-radius: 12px; padding: 20px; width: 360px; box-shadow: 0 10px 40px #0003; }
+dialog h2 { margin: 0 0 4px; font-size: 16px; }
+dialog form { display: flex; flex-direction: column; gap: 10px; }
+dialog ul { margin: 0; padding-left: 18px; }
+dialog a { color: var(--accent); word-break: break-all; }
+#board-surface, iframe.retained-view { opacity: 1; transform-origin: 0 0; position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
+#overlay { touch-action: none; outline: none; }
+
+/* Collaboration */
+[hidden] { display: none !important; }
+#bar .actions { white-space: nowrap; }
+#people, #avatars { display: flex; align-items: center; }
+#people .avatar {
+  padding: 0; width: 28px; height: 28px; border-color: var(--chrome); position: relative;
+}
+#people .avatar:is(:hover, :focus-visible) { z-index: 1; box-shadow: 0 0 0 2px var(--accent); }
+#count { border: 0; margin-left: 3px; padding: 4px 7px; border-radius: 12px; font-weight: 600; }
+#count::after { content: ""; display: inline-block; margin: 0 1px 3px 7px; width: 5px; height: 5px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#connection:empty { display: none; }
+#roster {
+  position: fixed; z-index: 10; top: 56px; right: 12px; width: min(324px, 95vw); max-height: 70vh; overflow: auto;
+  background: var(--chrome); border: 1px solid var(--chrome-line); border-radius: 12px; box-shadow: var(--shadow);
+}
+#rename { padding: 14px; }
+#rename label { font-weight: 600; }
+#my-name { flex: 1; min-width: 0; }
+.member { border-top: 1px solid var(--chrome-line); display: flex; align-items: center; gap: 6px; padding: 10px 14px; }
+.member span + span { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#pointers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.cursor, .peer-selection { position: absolute; left: 0; top: 0; }
+.peer-selection { border: 2px solid; outline: 1px solid #ffffff99; border-radius: 3px; }
+.cursor { will-change: transform; transition: opacity 120ms; }
+.cursor.idle { opacity: 0; transition-duration: 2s; }
+.cursor svg { position: absolute; left: -2px; top: -2px; filter: drop-shadow(0 1px 2px #0004); }
+.cursor span {
+  position: absolute; left: 13px; top: 16px; padding: 3px 9px; font-size: 12px; font-weight: 600; color: white;
+  border-radius: 3px 12px 12px 12px; white-space: nowrap; box-shadow: 0 2px 6px #0002; max-width: 200px;
+  overflow: hidden; text-overflow: ellipsis;
+}
+#stage.following::after { content: ''; position: absolute; inset: 0; pointer-events: none; border: 3px solid var(--peer); }
+#notice {
+  position: fixed; z-index: 12; left: 50%; transform: translateX(-50%); border-radius: 20px;
+  border: 0; padding: 7px 14px; box-shadow: 0 2px 10px #0002; font-weight: 600; background: var(--text);
+}
+/* A status pill above the canvas tools, marked with the followed person's colour. */
+#following {
+  position: absolute; z-index: 4; left: 50%; bottom: 72px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; padding: 7px 14px 7px 12px; white-space: nowrap;
+  border: 1px solid var(--float-line); border-radius: 20px; background: var(--chrome); color: var(--text);
+  font-weight: 500; box-shadow: var(--float-shadow);
+}
+#following:hover { background: var(--hover); }
+#following::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--peer); }
+body[data-workspace=design]:has(#threads:not([hidden])) #following { left: calc((100% - var(--details) - 8px) / 2); }
+#stage:has(#following:not([hidden])) #welcome { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cursor, .cursor.idle { transition: none; }
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark; --chrome: #25272c; --chrome-line: #3a3d45; --surface: #1e1e1e; --text: #f5f6fa;
+    --muted: #b3b8c3; --hover: #31343b; --current: #40444d; --focus: #153f66; --focus-text: #98cfff;
+    --purple: #c9a7ff; --danger: #ffabab; --shadow: 0 4px 24px #0005;
+    --panel-bg: #1e1e1e; --panel-line: #2e3036; --panel-hover: #2a2c31; --active: #3a3d45;
+    --float-line: #ffffff14; --float-shadow: 0 1px 2px #0006, 0 4px 14px #0005;
+  }
+  .error { color: #ffabab; }
+  a { color: #88cfff; }
+}
+body, #stage { background: var(--surface); }
+button, input:not([type]), input[type=search], textarea, .token { color: var(--text); background: var(--hover); }
+button:hover, .chain li:hover { background: var(--current); }
+button:disabled { color: var(--muted); opacity: .65; cursor: default; }
+svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.4; flex: none; }
+button svg { display: block; }
+#sidebar, #bar { position: fixed; z-index: 5; background: var(--chrome); }
+#bar { inset: 0 0 auto var(--panel); height: var(--top); border-bottom: 1px solid var(--chrome-line); padding: 0 12px; overflow-x: auto; }
+#bar .actions { display: flex; align-items: center; height: 100%; gap: 8px; }
+/* On the board the canvas runs to the top of the window, and the sidebar
+   shares its grey. The strip passes pointer input through to the canvas
+   between its two floating groups. */
+body.canvas { --top: 56px; }
+.canvas #sidebar { background: var(--panel-bg); border-right-color: var(--panel-line); }
+.canvas #file-head { border-bottom-color: var(--panel-line); }
+.canvas #bar { height: var(--top); padding: 8px 12px; background: none; border: 0; overflow: visible; pointer-events: none; }
+.canvas #bar .segments button:not(.avatar) { height: 24px; }
+.canvas #stage { inset: 0 0 0 var(--panel); }
+body.canvas:has(#sidebar.collapsed) #bar { padding-left: 52px; }
+#bar .float {
+  pointer-events: auto; display: flex; align-items: center; gap: 4px; height: 40px; padding: 4px;
+  border: 1px solid var(--float-line); border-radius: 12px; background: var(--chrome); box-shadow: var(--float-shadow);
+}
+.space { flex: 1; }
+.rule { height: 18px; width: 1px; background: var(--chrome-line); margin: 0 6px; flex: none; }
+#sidebar button, #bar button:not(.avatar) {
+  background: transparent; color: inherit; border: 0; border-radius: 6px; padding: 0 9px; height: 30px;
+}
+#bar button:not(.avatar):hover, #sidebar button:hover { background: var(--hover); }
+#bar button:disabled { color: var(--muted); }
+#bar .segments { background: var(--hover); border-radius: 8px; padding: 3px; }
+#bar .segments button:not(.avatar) { height: 26px; padding: 0 12px; border-radius: 6px; font-weight: 500; min-width: 60px; }
+#bar .segments button[aria-pressed=true]:not(.avatar) { background: var(--chrome); box-shadow: 0 1px 4px #0002; font-weight: 600; }
+#stage { position: fixed; inset: var(--top) 0 0 var(--panel); }
+#sidebar { inset: 0 auto 0 0; width: var(--panel); display: flex; flex-direction: column; border-right: 1px solid var(--chrome-line); z-index: 6; }
+/* Move the panel as one layer. The toggle stays within the 46px reserved
+   by the collapsed toolbar. The camera resizes only once per change. */
+#sidebar.collapsed { transform: translateX(calc(46px - 100%)); visibility: hidden; pointer-events: none; }
+#sidebar.collapsed #features-toggle { visibility: visible; pointer-events: auto; }
+body:has(#sidebar.collapsed) #bar { left: 0; padding-left: 47px; }
+body:has(#sidebar.collapsed) #stage { left: 0; }
+#file-head, .feature-head { display: flex; align-items: center; padding: 0 9px 0 15px; height: 44px; flex: none; gap: 4px; }
+#file-head { height: var(--top); padding-left: 7px; border-bottom: 1px solid var(--chrome-line); }
+#file-head .wordmark {
+  flex: none; padding: 0 9px 0 7px; border-right: 1px solid var(--chrome-line);
+  font-size: 15px; font-weight: 750; letter-spacing: -.5px;
+}
+#file-head #app-menu { min-width: 0; display: flex; align-items: center; gap: 7px; font-weight: 650; font-size: 13px; }
+#file-head #app-menu[hidden] { display: none; }
+#app-name { min-width: 0; padding: 0 5px 0 6px; font-weight: 650; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#app-title { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+#sidebar #features-toggle, #sidebar #find { margin-left: auto; flex: none; padding: 6px; }
+#pages { height: var(--page-height, auto); min-height: 96px; max-height: min(var(--page-height, 40%), calc(100% - 160px)); display: flex; flex-direction: column; flex: none; }
+/* Layers serve Inspect. In Interact the page list takes the whole panel. */
+body[data-workspace=design] :is(#split, #layers-head, #layers) { display: none; }
+body[data-workspace=design] #pages { flex: 1; height: auto; max-height: none; }
+.feature-head strong { font-size: 12px; font-weight: 650; }
+#search { margin: 0 10px 6px; min-width: 0; padding: 7px; background: var(--chrome); }
+#search-count { font-size: 10px; }
+#feature-list { padding: 0 8px 8px; overflow: auto; overscroll-behavior: contain; }
+#feature-list button { display: block; width: 100%; height: auto; min-height: 32px; text-align: left; padding: 5px 8px; }
+#feature-list button[aria-current] { background: var(--focus); color: var(--focus-text); font-weight: 600; }
+.canvas #sidebar button:hover, .canvas #sidebar .layer:not([aria-selected=true]):is(:hover, .hover) { background: var(--panel-hover); }
+/* On the board the current page is a white card on the grey panel. */
+.canvas #feature-list button[aria-current], .canvas #feature-list button[aria-current]:hover {
+  background: var(--chrome); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--float-line), 0 1px 2px #0000000d;
+}
+#feature-list button.keyboard { outline: 2px solid var(--accent); outline-offset: -2px; }
+.feature-row, #feature-list button.folder { display: flex; align-items: center; gap: 6px; }
+.feature-name, .node-name { text-overflow: ellipsis; white-space: nowrap; min-width: 0; overflow: hidden; }
+.feature-name { flex: 1; }
+.feature-peers { display: flex; flex-wrap: wrap; max-width: 72px; }
+.feature-peers .avatar { width: 21px; height: 21px; font-size: 10px; margin-left: -4px; border-color: var(--chrome); }
+#feature-list .result { padding-left: 24px; overflow-wrap: anywhere; }
+.result small { display: block; color: var(--muted); }
+#split { cursor: row-resize; border-top: 1px solid var(--chrome-line); position: relative; touch-action: none; }
+#split::after { content: ''; position: absolute; inset: -3px 0; }
+#panel-edge { position: absolute; inset: 0 -3px 0 auto; width: 6px; cursor: col-resize; touch-action: none; }
+#split:hover { background: var(--accent); }
+#layers { overflow: auto; flex: 1; overscroll-behavior: contain; outline: none; }
+#layers > div { position: relative; }
+.layer { position: absolute; height: 32px; width: 100%; display: flex; align-items: center; gap: 6px; padding-right: 9px; cursor: default; user-select: none; }
+.layer:hover, .layer.hover { background: var(--hover); }
+.layer[aria-selected=true] { background: var(--focus); color: var(--focus-text); }
+#layers:focus-visible .layer.focus { outline: 1px solid var(--accent); outline-offset: -1px; }
+.disclose { width: 12px; height: 18px; display: grid; place-items: center; flex: none; cursor: pointer; color: var(--muted); }
+[aria-expanded=true] > .disclose svg { transform: rotate(90deg); }
+.layer > svg { color: var(--muted); }
+.layer.section-layer { font-weight: 600; }
+.layer.compact-name .node-name { font-size: 11px; }
+.layer.component, .layer.component > svg { color: var(--purple); }
+.pills { flex: 1 1 0; min-width: 0; display: flex; gap: 3px; margin-left: -6px; }
+.pills span { flex: none; background: var(--current); color: var(--muted); padding: 1px 5px; border-radius: 5px; font-size: 10px; white-space: nowrap; }
+.pills span:first-child { margin-left: 6px; }
+#boards { position: fixed; top: 48px; z-index: 10; padding: 5px; background: var(--chrome); box-shadow: var(--shadow); border: 1px solid var(--chrome-line); border-radius: 9px; }
+#boards { left: 8px; width: calc(var(--panel) - 16px); max-height: 70vh; overflow: auto; }
+#boards a { display: flex; align-items: center; justify-content: space-between; padding: 7px 10px; color: inherit; text-decoration: none; border-radius: 5px; width: 100%; }
+#boards a:hover { background: var(--hover); }
+@media (max-width: 740px) {
+  #sidebar:not(.collapsed) { box-shadow: 0 4px 22px #0003; }
+  #stage { left: 0; }
+}
+
+/* Canvas tools float at the bottom centre of the visible canvas, as in Figma. */
+.canvas #tools {
+  position: absolute; z-index: 4; left: 50%; bottom: 16px; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 4px; padding: 4px;
+  border: 1px solid var(--chrome-line); border-radius: 12px; background: var(--chrome); box-shadow: var(--shadow);
+}
+body.canvas[data-workspace=design]:has(#threads:not([hidden])) #tools { left: calc((100% - var(--details) - 8px) / 2); }
+#workspace { display: flex; gap: 4px; }
+.canvas #tools button {
+  position: relative; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 8px; background: transparent; color: var(--text);
+}
+.canvas #tools button:hover { background: var(--hover); }
+.canvas #tools button[aria-pressed=true] { background: var(--active); color: var(--text); }
+#workspace [data-workspace=design][aria-pressed=true] svg { fill: currentColor; }
+.canvas #tools .rule { height: 20px; margin: 0 2px; }
+/* Name and shortcut appear at once, without the delay of a native title. */
+.canvas #tools [data-tip]:is(:hover, :focus-visible)::after {
+  content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 10px); transform: translateX(-50%);
+  padding: 4px 8px; border-radius: 6px; background: #1e1e1e; color: #fff;
+  font-size: 11px; font-weight: 500; white-space: nowrap; pointer-events: none;
+}
+#bar #shortcuts { display: grid; place-items: center; width: 32px; padding: 0; }
+#bar #shortcuts { color: var(--muted); }
+#bar #comments-toggle { gap: 4px; font-weight: 500; }
+#notice { bottom: 92px; color: var(--chrome); max-width: min(520px, 90vw); overflow-wrap: anywhere; }
+#sessions { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+#pointers { z-index: 2; }
+.session-owner { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.running { position: absolute; top: 0; left: 0; transform-origin: top left; overflow: hidden; background: var(--board-light); }
+
+/* Soften subpixel differences between the recording and the GPU surface.
+   The recording remains underneath until the composition has painted. */
+@media (prefers-reduced-motion: no-preference) {
+  .running:not([hidden]) { animation: reveal-frame 50ms linear; }
+}
+@keyframes reveal-frame { from { opacity: 0; } to { opacity: 1; } }
+[data-theme=dark] .running { background: var(--board-dark); }
+.frame-press { position: absolute; top: 0; left: 0; overflow: hidden; pointer-events: none; }
+.frame-press::before {
+  content: ''; position: absolute; left: var(--x); top: var(--y); margin: -18px;
+  width: 36px; height: 36px; border-radius: 50%; background: #18181b2e;
+  box-shadow: inset 0 0 0 1px #fff8;
+}
+[data-theme=dark] .frame-press::before { background: #ffffff38; }
+@media (prefers-reduced-motion: no-preference) {
+  .frame-press::before { animation: press-in 140ms ease-out, press-wait 900ms 140ms ease-in-out alternate infinite; }
+  .frame-press.released { animation: press-out 100ms 40ms ease-out forwards; }
+}
+@keyframes press-in { from { transform: scale(.55); } }
+@keyframes press-wait { to { opacity: .5; transform: scale(.82); } }
+@keyframes press-out { to { opacity: 0; } }
+.running > div { position: relative; }
+/* Lay out the bitmap in whole backing pixels. Chromium rounds fractional
+   CSS canvas sizes before compositing, even on a Retina display. */
+.running canvas {
+  width: calc(100% * var(--frame-dpr)) !important;
+  height: calc(100% * var(--frame-dpr)) !important;
+  transform-origin: top left;
+  transform: scale(calc(1 / var(--frame-dpr)));
+}
+.restore {
+  pointer-events: auto; position: absolute; left: 0; top: 0; padding: 0; z-index: 2147483647;
+  width: 22px; height: 22px; border-radius: 6px; font-size: 16px;
+  background: var(--chrome); color: var(--text); box-shadow: 0 1px 3px #0002;
+}
+.frame-haptic {
+  position: absolute; z-index: 2147483646; transform: translateX(-100%);
+  pointer-events: none; white-space: nowrap; padding: 3px 8px;
+  border: 1px solid var(--chrome-line); border-radius: 999px;
+  background: var(--chrome); color: var(--text); font-size: 11px;
+  box-shadow: 0 1px 3px #0002;
+}
+
+#boards strong { display: block; margin: 4px 0 0; padding: 10px 10px 4px; border-top: 1px solid var(--chrome-line); color: var(--muted); font-size: 11px; }
+#boards a span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#boards a small { flex: none; color: var(--muted); margin-left: 5px; }
+#boards #compare-link { color: var(--focus-text); font-weight: 600; }
+
+/* The hint floats over the canvas without taking pointer input from frames. */
+#welcome, #loading {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 12px; white-space: nowrap; padding: 8px 16px;
+  border: 1px solid var(--chrome-line); border-radius: 12px; background: var(--chrome);
+  color: var(--muted); box-shadow: var(--shadow); pointer-events: none;
+}
+#welcome { bottom: 92px; padding: 6px 6px 6px 16px; }
+#welcome span:first-child { color: var(--text); font-weight: 600; }
+#welcome span + span { border-left: 1px solid var(--chrome-line); padding-left: 12px; }
+#welcome .close { pointer-events: auto; }
+#stage:has(#notice:not([hidden])) #welcome,
+body:has(aside:not([hidden]), #popover:not([hidden])) #welcome { display: none; }
+/* The hint sits above the canvas tools. Centre it between page margins so it
+   wraps only at the canvas width. With left: 50% it wraps at half width. */
+#welcome {
+  left: 16px; right: 16px; width: fit-content; margin-inline: auto; transform: none;
+  flex-wrap: wrap; justify-content: center;
+}
+
+/* Offered only when nothing on the page is in view. */
+#recenter {
+  position: absolute; z-index: 4; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  padding: 8px 16px; border: 1px solid var(--chrome-line); border-radius: 20px;
+  background: var(--chrome); color: var(--text); font-weight: 600; box-shadow: var(--shadow);
+}
+#recenter:hover { background: var(--hover); }
+#loading { top: 64px; }
+#loading::before {
+  content: ''; width: 12px; height: 12px; border: 2px solid var(--focus);
+  border-top-color: var(--accent); border-radius: 50%;
+}
+kbd {
+  padding: 2px 5px; background: var(--hover); border: 1px solid var(--chrome-line);
+  border-radius: 5px; font: inherit; font-size: 11px; font-weight: 500; color: var(--text); white-space: nowrap;
+}
+dialog::backdrop { background: #10152255; }
+#shortcut-sheet { padding: 0; width: min(740px, 94vw); max-height: 90vh; }
+#shortcut-sheet .panel-head { font-size: 14px; padding-left: 20px; }
+.bindings { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 32px; padding: 20px; }
+.bindings h3 { font-size: 12px; margin: 0 0 6px; }
+.bindings section > div { display: flex; align-items: center; gap: 4px; min-height: 28px; color: var(--muted); }
+.bindings span { flex: 1; }
+#notice:has(details) {
+  background: var(--chrome); color: var(--text); border: 1px solid var(--chrome-line);
+  border-radius: 10px; padding: 12px 44px 12px 16px; box-shadow: var(--shadow);
+}
+#notice .close { position: absolute; right: 8px; top: 6px; }
+#notice summary, .problem summary { cursor: pointer; color: var(--focus-text); margin-top: 4px; font-weight: 500; }
+#notice pre, .problem pre { max-height: 32vh; overflow: auto; white-space: pre-wrap; font: 11px/1.5 monospace; }
+@media (prefers-reduced-motion: no-preference) {
+  #loading::before { animation: spin .9s linear infinite; }
+  #bar button, #feature-list button, #review-filters button { transition: color 120ms, background-color 120ms; }
+  aside {
+    transition: transform 120ms ease-out, opacity 120ms ease-out, display 120ms allow-discrete;
+  }
+  aside[hidden] { opacity: 0; transform: translateX(8px); pointer-events: none; }
+  @starting-style {
+    aside:not([hidden]) { opacity: 0; transform: translateX(8px); }
+  }
+  dialog[open], #roster, #boards, #setting-menu { animation: appear 120ms ease-out; }
+  #sidebar { transition: transform 120ms ease-out, visibility 120ms; }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes appear { from { opacity: 0; transform: translateY(-4px); } }
+@media (max-width: 1024px) {
+  #bar .actions { gap: 4px; }
+  #bar .rule { display: none; }
+  #bar .segments button:not(.avatar) { padding: 0 8px; min-width: 48px; }
+  #avatars .avatar:not(:first-child) { display: none; }
+  #welcome { gap: 8px; }
+}
+@media (max-width: 740px) {
+  .bindings { grid-template-columns: 1fr; }
+  #welcome span + span { padding: 0; border: 0; }
+}
+#stage[aria-busy=true]::before {
+  content: ''; position: absolute; top: 0; left: 0; height: 2px; width: 35%; z-index: 3;
+  background: var(--accent); pointer-events: none; animation: page-load 1s ease-in-out infinite alternate;
+}
+@keyframes page-load { to { transform: translateX(186%); } }
+@media (prefers-reduced-motion: reduce) {
+  #stage[aria-busy=true]::before { animation: none; width: 100%; }
+}
+
+/* Fit preview settings to the space left after resizing Pages. The people
+   menu always has the full roster, even when only one avatar fits. */
+#bar:has(#settings) { container: toolbar / inline-size; }
+#bar #settings button { padding: 0 8px; gap: 5px; }
+#bar #settings button[aria-expanded=true] { background: var(--current); }
+#bar #settings span { max-width: 97px; overflow: hidden; text-overflow: ellipsis; }
+body #setting-menu { border-radius: 9px; box-shadow: var(--shadow); scrollbar-width: thin; }
+#setting-menu button[aria-checked=true] { background: var(--focus); color: var(--focus-text); }
+@container toolbar (max-width: 1210px) {
+  #bar .actions { gap: 4px; }
+  #bar #settings small { display: none; }
+  #bar #settings button { padding: 0 6px; }
+}
+@container toolbar (max-width: 1080px) {
+  #bar #avatars .avatar:not(:first-child), #bar .rule { display: none; }
+  #bar .segments button:not(.avatar) { padding: 0 8px; min-width: 52px; }
+}
+@container toolbar (max-width: 950px) {
+  #bar #settings button:not(#device) svg:first-child { display: none; }
+  #bar #settings button { gap: 4px; padding: 0 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #bar #settings [aria-busy=true] svg:last-child { animation: none; }
+}
+
+/* Everything that floats on the canvas shares one light edge and shadow. */
+.canvas #tools, #welcome, #loading, #recenter { border-color: var(--float-line); box-shadow: var(--float-shadow); }
+
+/* Inspect docks its panel at the right edge, full height, and the canvas ends
+   at its left edge. The people and Comments group sits flat in the panel's top
+   band, above the panel's own header. Comments takes the same slot while it is
+   open, and Inspect returns when it closes. */
+.canvas #bar { z-index: 7; }
+body.canvas:has(#inspector:not([hidden])) #stage { right: var(--details); border-right: 1px solid var(--panel-line); }
+.canvas #inspector, body.canvas[data-workspace=dev] #threads {
+  inset: 0 0 0 auto; border: 0; border-radius: 0; box-shadow: none;
+  border-top: var(--top) solid var(--chrome);
+}
+:is(.canvas #inspector, body.canvas[data-workspace=dev] #threads) .panel-head { border-top: 1px solid var(--chrome-line); }
+body.canvas:has(#inspector:not([hidden])) #share-bar { border-color: transparent; box-shadow: none; }
+body.canvas:has(#inspector:not([hidden])) #right-edge { top: 0; bottom: 0; right: calc(var(--details) - 3px); }
+#file-head #schemes { flex: none; background: var(--hover); border-radius: 8px; padding: 2px; margin-right: auto; }
+#file-head #schemes button { height: 22px; padding: 0 7px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 500; }
+#file-head #schemes button[aria-pressed=true] { background: var(--chrome); color: inherit; box-shadow: 0 1px 4px #0002; font-weight: 600; }

@@ -1,0 +1,28 @@
+{
+  "name": "voice",
+  "title": "Voice",
+  "root": "demo/voice",
+  "fetch": {
+    "git": "https://github.com/PaulWoitaschek/Voice.git",
+    "commit": "bebd8a94f85faaa1ce37948d725857fcf4a2fc92",
+    "into": "demo/voice"
+  },
+  "modules": [
+    ":features:audiobookshelf",
+    ":features:bookOverview",
+    ":features:bookmark",
+    ":features:cover",
+    ":features:folderPicker",
+    ":features:onboarding",
+    ":features:playbackScreen",
+    ":features:review:play",
+    ":features:settings",
+    ":features:support:api"
+  ],
+  "packages": [
+    "voice"
+  ],
+  "live": {
+    "exclude": []
+  }
+}

@@ -1,0 +1,5 @@
+DeviceState.kt and ErrorState.kt are from Improv Wi-Fi SDK for Android 0.1.1,
+org.openhomefoundation.improv-wifi:sdk-android:0.1.1.
+https://github.com/improv-wifi/sdk-android
+Licensed under Apache License 2.0. See LICENSE.
+SPDX-License-Identifier: Apache-2.0

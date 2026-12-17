@@ -1,0 +1,32 @@
+#settings { display:flex; gap:2px; align-items:center; }
+#settings button { display:flex; gap:6px; align-items:center; }
+#settings button[aria-expanded=true] { background:var(--hover); }
+#settings small, #setting-menu small { font:inherit; color:var(--muted); font-variant-numeric:tabular-nums; }
+#settings small:empty { display:none; }
+#settings svg { fill:none; stroke:currentColor; stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; }
+#setting-menu {
+  position:fixed; z-index:20; padding:5px; width:max-content; min-width:222px;
+  max-width:calc(100vw - 12px); max-height:min(62vh,460px); overflow:auto;
+  border:1px solid var(--chrome-line); border-radius:10px; background:var(--chrome);
+  box-shadow:0 2px 5px #0001, 0 8px 28px #0002;
+}
+#setting-menu button {
+  display:flex; align-items:center; gap:8px; width:100%; padding:8px 11px 8px 6px;
+  background:transparent; border:0; border-radius:5px; color:inherit; text-align:left;
+}
+#setting-menu button::before { content:""; width:16px; color:var(--accent); font-weight:bold; }
+#setting-menu [aria-checked=true]::before { content:"✓"; }
+#setting-menu small { margin-left:auto; padding-left:18px; }
+#setting-menu button:hover, #setting-menu button:focus-visible { background:var(--hover); outline:0; }
+#setting-menu button:focus-visible { box-shadow:inset 0 0 0 1.5px var(--accent); }
+#settings [aria-busy=true] svg:last-child { animation:loading .85s linear infinite; border:1.5px solid var(--accent); border-right-color:transparent; border-radius:50%; }
+#settings [aria-busy=true] path:last-child { visibility:hidden; }
+@keyframes loading { to { transform:rotate(360deg); } }
+#stage .switch-cover { position:absolute; inset:0; z-index:2; overflow:hidden; cursor:progress; }
+#stage iframe.switch-view { position:absolute; inset:0; width:100%; height:100%; opacity:1; z-index:2; }
+@media (max-width:1100px) {
+  #settings small, #settings button:not(#device) svg:first-child { display:none; }
+}
+#stage iframe.cached-view:not(.switch-view) {
+  position:absolute; inset:0; width:100%; height:100%; opacity:0; pointer-events:none;
+}

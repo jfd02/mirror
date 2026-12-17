@@ -1,0 +1,7 @@
+Compose Animation Graphics
+org.jetbrains.compose.animation:animation-graphics-wasm-js:1.13.0
+androidx.compose.animation:animation-graphics-android:1.13.1
+Adapted resource loading for the browser.
+Copyright 2021 The Android Open Source Project
+Copyright 2022 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

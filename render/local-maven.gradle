@@ -1,0 +1,20 @@
+import groovy.json.JsonSlurper
+
+// Apply the same exclusive coordinates to the JVM renderer and both live Gradle builds.
+settingsEvaluated { settings ->
+    if (gradle.parent != null) return
+    def spec = settings.providers.gradleProperty('canvas.localMavenRepositories').orNull
+    if (!spec) return
+    def repos = settings.dependencyResolutionManagement.repositories
+    new JsonSlurper().parseText(spec).each { entry ->
+        repos.exclusiveContent {
+            forRepository { repos.maven { url = new File(entry.path).toURI() } }
+            filter {
+                entry.coordinates.each { coordinate ->
+                    def (group, artifact, version) = coordinate.split(':')
+                    includeVersion(group, artifact, version)
+                }
+            }
+        }
+    }
+}

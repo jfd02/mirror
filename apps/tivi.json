@@ -1,0 +1,39 @@
+{
+  "name": "tivi",
+  "title": "Tivi",
+  "root": "demo/tivi",
+  "fetch": {
+    "git": "https://github.com/chrisbanes/tivi.git",
+    "commit": "a0c62c2c763c83e3a0ecf79b283224374bb06c4a",
+    "into": "demo/tivi"
+  },
+  "modules": [
+    ":android-app:app",
+    ":ui:account",
+    ":ui:discover",
+    ":ui:episode:details"
+  ],
+  "packages": [
+    "app.tivi"
+  ],
+  "live": {
+    "exclude": [
+      "**/*Activity.kt"
+    ],
+    "include": [
+      "app/tivi/account/**",
+      "app/tivi/home/discover/**",
+      "app/tivi/episodedetails/**"
+    ]
+  },
+  "render": {
+    "variants": {
+      ":android-app:app": "QaDebug"
+    },
+    "testCompileVersions": [
+      "com.google.testparameterinjector:test-parameter-injector:1.16",
+      "org.jetbrains.kotlin:kotlin-reflect:2.0.21",
+      "org.jetbrains.kotlin:kotlin-stdlib:2.0.21"
+    ]
+  }
+}

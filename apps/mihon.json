@@ -1,0 +1,19 @@
+{
+  "name": "mihon",
+  "title": "Mihon",
+  "root": "demo/mihon",
+  "fetch": {
+    "git": "https://github.com/mihonapp/mihon.git",
+    "commit": "2cf5477dd03632af1ba30b5a1a5da0dfaedb8637",
+    "into": "demo/mihon"
+  },
+  "modules": [":app", ":presentation-core"],
+  "packages": ["eu.kanade", "mihon", "tachiyomi.presentation.core"],
+  "render": {
+    "applications": {":app": "eu.kanade.tachiyomi.App"}
+  },
+  "live": {
+    "include": ["eu/kanade/**", "mihon/**", "tachiyomi/**"],
+    "exclude": ["**/*Activity.kt", "**/glance/**"]
+  }
+}

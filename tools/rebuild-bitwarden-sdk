@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+tools_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$tools_dir/env.sh"
+: "${MIRROR_DATA:?Set MIRROR_DATA to the directory for build data}"
+: "${ANDROID_HOME:?Set ANDROID_HOME to an SDK with Android API 37 installed}"
+: "${JAVA_HOME:?Set JAVA_HOME to a JDK 21 installation}"
+
+repo=bitwarden/sdk-internal
+revision=569e77563934bc7ad4a2d685c5bce2ed0e95c398
+run_id=48261659536
+version=4.0.0-10849-569e7756
+base="$MIRROR_DATA/deps/bitwarden-sdk"
+destination=${1:-"$base/maven"}
+coordinate=com/bitwarden/sdk-android
+mkdir -p "$base" "$destination/$coordinate"
+destination=$(cd -- "$destination" && pwd)
+if [[ -e "$destination/$coordinate/$version" ]]; then
+    echo "SDK $version already exists in $destination. Pass a different Maven directory to rebuild it separately." >&2
+    exit 1
+fi
+
+work=$(mktemp -d "$base/build.XXXXXX")
+echo "Building Bitwarden SDK $version under $work"
+actual=$(gh run view "$run_id" -R "$repo" --json headSha,conclusion --jq 'select(.conclusion == "success") | .headSha')
+[[ "$actual" == "$revision" ]]
+gh run download "$run_id" -R "$repo" -p 'android-*' -D "$work/artifacts"
+
+# Upstream publishes sdk-android from the main branch and sdk-android.dev from other branches.
+git init -q "$work/source"
+git -C "$work/source" fetch --depth 1 "https://github.com/$repo.git" "$revision"
+git -C "$work/source" checkout -qB main FETCH_HEAD
+cd "$work/source/crates/bitwarden-uniffi/kotlin"
+
+while read -r abi target digest; do
+    binary="$work/artifacts/android-$target/libbitwarden_uniffi.so"
+    printf '%s  %s\n' "$digest" "$binary" | shasum -a 256 -c -
+    mkdir -p "sdk/src/main/jniLibs/$abi"
+    cp "$binary" "sdk/src/main/jniLibs/$abi/"
+done <<'ABIS'
+arm64-v8a aarch64-linux-android 3f555a465a596da46b7ae1bc70d1214ccf6df37b736060a55875e0e899868480
+armeabi-v7a armv7-linux-androideabi 9b4f19a6b573c63ea38fbf82b80abccc1075b6da9b60f03a635bfd38e818fbc3
+x86 i686-linux-android 85a96f863c715441b03e0102e04423798bd4d3fb33281d86e20b770896480334
+x86_64 x86_64-linux-android d4ba90edffa4bc8383ba1bd7b5043ff370a90d7a9b53831e4f26c1ee9fcab784
+ABIS
+
+export CARGO_HOME="${CARGO_HOME:-$MIRROR_DATA/cargo}"
+export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
+"$tools_dir/slot" bash -euo pipefail -c '
+    cargo run --locked -p uniffi-bindgen -- generate \
+        sdk/src/main/jniLibs/arm64-v8a/libbitwarden_uniffi.so \
+        --language kotlin --no-format --out-dir sdk/src/main/java
+    env -u CI GITHUB_RUN_ID="$1" ./gradlew --console=plain --max-workers=2 \
+        "-Dmaven.repo.local=$2/maven" "-Pversion=$3" :sdk:publishToMavenLocal
+' bash "$run_id" "$work" "$version"
+
+sdk="$work/maven/$coordinate/$version"
+for extension in aar pom module; do
+    test -s "$sdk/sdk-android-$version.$extension"
+done
+# Stage on the destination filesystem so Gradle can only see the complete version directory.
+staging=$(mktemp -d "$destination/$coordinate/.staging.XXXXXX")
+cp -R "$sdk/." "$staging/"
+if ! mkdir "$destination/$coordinate/.publishing-$version"; then
+    echo "Another SDK publication is in progress in $destination" >&2
+    exit 1
+fi
+trap 'rmdir "$destination/$coordinate/.publishing-$version"' EXIT
+test ! -e "$destination/$coordinate/$version"
+mv "$staging" "$destination/$coordinate/$version"
+echo "Installed com.bitwarden:sdk-android:$version in $destination"

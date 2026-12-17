@@ -1,0 +1,4 @@
+package mirror.compat
+
+typealias ArrayIndexOutOfBoundsException = java.lang.ArrayIndexOutOfBoundsException
+typealias NegativeArraySizeException = java.lang.NegativeArraySizeException

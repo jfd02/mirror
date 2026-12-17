@@ -1,0 +1,26 @@
+{
+  "name": "droidkaigi",
+  "title": "DroidKaigi 2025",
+  "root": "demo/droidkaigi",
+  "fetch": {
+    "git": "https://github.com/DroidKaigi/conference-app-2025.git",
+    "commit": "07b46e6585ea6bdafe8a52142d1dd456fddda387",
+    "sparse": ["app-android", "app-desktop", "app-shared", "core", "feature", "gradle", "gradle-conventions", "tools"],
+    "into": "demo/droidkaigi"
+  },
+  "modules": [
+    ":app-shared",
+    ":core:designsystem",
+    ":core:droidkaigiui",
+    ":feature:about",
+    ":feature:contributors",
+    ":feature:eventmap",
+    ":feature:favorites",
+    ":feature:profile",
+    ":feature:sessions",
+    ":feature:settings",
+    ":feature:sponsors",
+    ":feature:staff"
+  ],
+  "packages": ["io.github.droidkaigi.confsched", "io.github.confsched.profile"]
+}

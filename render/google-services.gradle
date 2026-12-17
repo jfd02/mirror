@@ -1,0 +1,15 @@
+// Use an app's CI fixture for manifest tasks without writing into its source sets.
+gradle.beforeProject { Project project ->
+    def module = project.hasProperty('buildTreePath') ? project.buildTreePath : project.path
+    def fixture = project.findProperty("canvas.googleServicesJson.${module}")
+    if (!fixture) return
+    project.pluginManager.withPlugin('com.google.gms.google-services') {
+        project.afterEvaluate {
+            project.tasks.configureEach { task ->
+                if (task.name.startsWith('process') && task.name.endsWith('GoogleServices')) {
+                    task.googleServicesJsonFiles.set([new File(fixture.toString())])
+                }
+            }
+        }
+    }
+}

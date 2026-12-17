@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+launcher=${BASH_SOURCE[0]}
+while [[ -L "$launcher" ]]; do
+    parent=$(cd -P -- "$(dirname -- "$launcher")" && pwd)
+    launcher=$(readlink "$launcher")
+    [[ "$launcher" = /* ]] || launcher="$parent/$launcher"
+done
+export MIRROR_ROOT=$(cd -P -- "$(dirname -- "$launcher")" && pwd)
+cli="$MIRROR_ROOT/cli"
+# Machine-local settings, such as keeping Gradle caches and temporary files on an external drive.
+source "$MIRROR_ROOT/tools/env.sh"
+
+export MIRROR_OPTS="${MIRROR_OPTS:-${CANVAS_OPTS:-}}"
+
+jdk_ok() {
+    local major
+    [[ -x "$1/bin/java" && -r "$1/release" ]] || return 1
+    IFS='"' read -r _ major _ < <(grep -m 1 '^JAVA_VERSION=' "$1/release") || return 1
+    major=${major%%.*}
+    [[ "$major" =~ ^[0-9]+$ && "$major" -ge 21 ]]
+}
+
+jdk=${JAVA_HOME:-}
+if [[ -z "$jdk" ]] || ! jdk_ok "$jdk"; then
+    jdk=
+    if [[ -x /usr/libexec/java_home ]]; then
+        jdk=$(/usr/libexec/java_home -v 21+ 2>/dev/null || true)
+    fi
+    if [[ -z "$jdk" ]] || ! jdk_ok "$jdk"; then
+        jdk=
+        for candidate in "$HOME"/.gradle/jdks/*/*/Contents/Home "$HOME"/.gradle/jdks/*; do
+            if jdk_ok "$candidate"; then
+                jdk=$candidate
+                break
+            fi
+        done
+    fi
+fi
+if [[ -z "$jdk" ]]; then
+    echo 'Need a JDK 21+; set JAVA_HOME.' >&2
+    exit 1
+fi
+export JAVA_HOME=$jdk
+
+installs="$cli/build/launcher"
+install=
+if [[ -f "$installs/current" ]]; then
+    read -r install < "$installs/current"
+fi
+installed="$install/distribution/bin/mirror"
+stamp="$install/started"
+if [[ -z "$install" || ! -x "$installed" || ! -f "$stamp" ]] ||
+   [[ -n "$(find "$cli/src" "$cli/gradle" "$cli/gradlew" "$cli/"*.gradle.kts -newer "$stamp" -print -quit)" ]]; then
+    mkdir -p "$installs"
+    install=$(mktemp -d "$installs/install.XXXXXX")
+    touch "$install/started"
+    prefix=()
+    read -r -a prefix <<< "${MIRROR_GRADLE_PREFIX:-${CANVAS_GRADLE_PREFIX:-}}"
+    # Publish the whole classpath together so a running command can finish on its original install.
+    ${prefix[@]+"${prefix[@]}"} "$cli/gradlew" -p "$cli" --console=plain -q \
+        "-Pcanvas.installDir=$install/distribution" installDist >&2
+    printf '%s\n' "$install" > "$install/current"
+    mv -f -- "$install/current" "$installs/current"
+    installed="$install/distribution/bin/mirror"
+fi
+
+exec "$installed" "$@"

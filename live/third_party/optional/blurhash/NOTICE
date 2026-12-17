@@ -1,0 +1,4 @@
+Vanniktech BlurHash, com.vanniktech:blurhash:0.3.0
+Common encoder and decoder with a Skia bitmap adapter for Wasm.
+Copyright (c) 2022 Niklas Baudy
+SPDX-License-Identifier: MIT

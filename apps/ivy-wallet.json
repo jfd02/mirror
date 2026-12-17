@@ -1,0 +1,51 @@
+{
+  "name": "ivy-wallet",
+  "title": "Ivy Wallet",
+  "root": "demo/ivy-wallet",
+  "fetch": {
+    "git": "https://github.com/Ivy-Apps/ivy-wallet.git",
+    "commit": "eb08c930cba1f988a5a8a7d6b5ff15b913d3168a",
+    "into": "demo/ivy-wallet"
+  },
+  "modules": [
+    ":app",
+    ":feature:accounts",
+    ":feature:attributions",
+    ":feature:balance",
+    ":feature:budgets",
+    ":feature:categories",
+    ":feature:contributors",
+    ":feature:edit-transaction",
+    ":feature:exchange-rates",
+    ":feature:home",
+    ":feature:import-data",
+    ":feature:loans",
+    ":feature:main",
+    ":feature:onboarding",
+    ":feature:piechart",
+    ":feature:planned-payments",
+    ":feature:reports",
+    ":feature:search",
+    ":feature:settings",
+    ":feature:transactions",
+    ":temp:legacy-code",
+    ":temp:old-design"
+  ],
+  "packages": [
+    "com.ivy"
+  ],
+  "render": {
+    "previewScanner": "0.8.2",
+    "testDependencies": ["androidx.appcompat:appcompat:1.7.0"],
+    "testCompileVersions": [
+      "com.google.testparameterinjector:test-parameter-injector:1.16",
+      "org.jetbrains.kotlin:kotlin-reflect:2.0.20",
+      "org.jetbrains.kotlin:kotlin-stdlib:2.0.20"
+    ]
+  },
+  "live": {
+    "exclude": [
+      "**/*Activity.kt"
+    ]
+  }
+}

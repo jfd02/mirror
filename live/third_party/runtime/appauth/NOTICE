@@ -1,0 +1,4 @@
+AppAuth for Android, net.openid:appauth:0.11.1
+AuthorizationException and AuthorizationResponse adapted to Kotlin for Wasm.
+Copyright 2015 The AppAuth for Android Authors. All Rights Reserved.
+SPDX-License-Identifier: Apache-2.0

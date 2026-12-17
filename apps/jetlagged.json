@@ -1,0 +1,28 @@
+{
+  "name": "jetlagged",
+  "title": "JetLagged",
+  "root": "demo/compose-samples/JetLagged",
+  "fetch": {
+    "git": "https://github.com/android/compose-samples.git",
+    "commit": "924e1b5587f54f1a8b48c39aee0f30c2f503f97d",
+    "sparse": [
+      "JetLagged"
+    ],
+    "into": "demo/compose-samples"
+  },
+  "modules": [
+    ":app"
+  ],
+  "packages": [
+    "com.example.jetlagged"
+  ],
+  "live": {
+    "namespace": "com.example.jetlagged",
+    "include": [
+      "com/example/jetlagged/**"
+    ],
+    "exclude": [
+      "**/MainActivity.kt"
+    ]
+  }
+}

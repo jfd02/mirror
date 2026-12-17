@@ -1,0 +1,31 @@
+{
+  "name": "home-assistant",
+  "title": "Home Assistant",
+  "root": "demo/home-assistant",
+  "fetch": {
+    "git": "https://github.com/home-assistant/android.git",
+    "commit": "b1efb88d7d66d0c02684c91d579aedc9240b3025",
+    "sparse": [
+      ".github", "app", "automotive", "build-logic", "common", "config", "gradle",
+      "lint", "microwakeword", "provides-sensor-processor", "testing-unit", "wear", "webrtc"
+    ],
+    "into": "demo/home-assistant"
+  },
+  "modules": [":app", ":common", ":wear"],
+  "packages": ["io.homeassistant.companion.android"],
+  "render": {
+    "variants": { ":app": "FullDebug" },
+    "sourceSets": { ":app": ["full"] },
+    "lenientDependencyLocks": true,
+    "testRuntimeVersions": ["io.github.classgraph:classgraph:4.8.184"],
+    "googleServicesJson": {
+      ":app": ".github/mock-google-services.json",
+      ":wear": ".github/mock-google-services.json"
+    }
+  },
+  "live": {
+    "wearComposeVersion": "1.7.2",
+    "include": ["io/homeassistant/companion/android/**"],
+    "exclude": ["**/HomeAssistantApplication.kt", "**/MainActivity.kt", "**/glance/**"]
+  }
+}

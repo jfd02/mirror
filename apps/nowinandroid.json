@@ -1,0 +1,42 @@
+{
+  "name": "nowinandroid",
+  "title": "Now in Android",
+  "root": "demo/nowinandroid",
+  "fetch": {
+    "git": "https://github.com/android/nowinandroid.git",
+    "commit": "2982e63cb691ad49cd009aab43dc206fee6699c2",
+    "sparse": [
+      "app", "app-nia-catalog", "benchmarks", "build-logic", "core", "feature",
+      "gradle", "lint", "sync", "ui-test-hilt-manifest"
+    ],
+    "into": "demo/nowinandroid"
+  },
+  "modules": [
+    ":core:designsystem",
+    ":core:ui",
+    ":feature:bookmarks:impl",
+    ":feature:foryou:impl",
+    ":feature:interests:impl",
+    ":feature:search:impl",
+    ":feature:settings:impl",
+    ":feature:topic:impl"
+  ],
+  "packages": ["com.google.samples.apps.nowinandroid"],
+  "render": {
+    "variants": {
+      ":core:designsystem": "DemoDebug",
+      ":core:ui": "DemoDebug",
+      ":feature:bookmarks:impl": "DemoDebug",
+      ":feature:foryou:impl": "DemoDebug",
+      ":feature:interests:impl": "DemoDebug",
+      ":feature:search:impl": "DemoDebug",
+      ":feature:settings:impl": "DemoDebug",
+      ":feature:topic:impl": "DemoDebug"
+    }
+  },
+  "live": {
+    "namespace": "com.google.samples.apps.nowinandroid.core.designsystem",
+    "include": ["com/google/samples/apps/nowinandroid/**"],
+    "exclude": []
+  }
+}

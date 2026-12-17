@@ -1,0 +1,14 @@
+Mirror — a design canvas for Jetpack Compose previews
+Copyright (C) 2026 Mirror contributors
+SPDX-License-Identifier: GPL-3.0-only
+
+You may redistribute and modify Mirror under the terms of version 3 of the
+GNU General Public License, as published by the Free Software Foundation.
+See LICENSE for the full terms.
+
+Mirror comes WITHOUT ANY WARRANTY, including the implied warranties of
+MERCHANTABILITY and FITNESS FOR A PARTICULAR PURPOSE.
+
+Third-party components retain their respective licenses and notices.
+The project license covers Mirror's own code. It grants no rights to
+third-party applications, screenshots or assets used in previews.

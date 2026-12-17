@@ -1,0 +1,9 @@
+AndroidX Compose UI Tooling Preview, androidx.compose.ui:ui-tooling-preview-android
+Source series: 1.13. Reference: 1.13.1.
+Preview annotations, device definitions, constants and data providers adapted for Wasm.
+Copyright 2019 The Android Open Source Project
+Copyright 2020 The Android Open Source Project
+Copyright 2021 The Android Open Source Project
+Copyright 2022 The Android Open Source Project
+Copyright 2023 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

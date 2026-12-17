@@ -1,0 +1,16 @@
+{
+  "name": "streetcomplete",
+  "title": "StreetComplete",
+  "root": "demo/streetcomplete",
+  "fetch": {
+    "git": "https://github.com/streetcomplete/StreetComplete.git",
+    "commit": "e011606a3e3d61dd762667d3398109e167f51344",
+    "into": "demo/streetcomplete"
+  },
+  "modules": [":app"],
+  "packages": ["de.westnordost.streetcomplete"],
+  "live": {
+    "include": ["de/westnordost/streetcomplete/**"],
+    "exclude": ["**/*Activity.kt"]
+  }
+}

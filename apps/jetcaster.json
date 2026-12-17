@@ -1,0 +1,22 @@
+{
+  "name": "jetcaster",
+  "title": "Jetcaster",
+  "root": "demo/compose-samples/Jetcaster",
+  "fetch": {
+    "git": "https://github.com/android/compose-samples.git",
+    "commit": "924e1b5587f54f1a8b48c39aee0f30c2f503f97d",
+    "sparse": ["Jetcaster"],
+    "into": "demo/compose-samples"
+  },
+  "modules": [":mobile", ":wear"],
+  "packages": ["com.example.jetcaster"],
+  "live": {
+    "namespace": "com.example.jetcaster",
+    "include": ["com/example/jetcaster/**"],
+    "exclude": [
+      "**/MainActivity.kt",
+      "**/JetcasterApplication.kt",
+      "**/JetcasterWearApplication.kt"
+    ]
+  }
+}

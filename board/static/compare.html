@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Compare versions · Mirror</title>
+<link rel="stylesheet" href="board.css">
+<link rel="stylesheet" href="compare.css">
+</head>
+<body>
+<nav id="sidebar" aria-label="Comparison">
+  <div id="file-head">
+    <span class="wordmark">Mirror</span>
+    <a id="back" href="./" title="Return to board (Esc)"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M8 3 2 9l6 6M3 9h13"/></svg><span id="app-title">Board</span></a>
+    <button id="features-toggle" aria-expanded="true" aria-controls="sidebar" aria-label="Toggle panel">
+      <svg width="18" height="18" viewBox="0 0 18 18"><rect x="1.5" y="2.5" width="15" height="13" rx="2"/><path d="M7 3v12"/></svg>
+    </button>
+  </div>
+  <section id="pages">
+    <div class="feature-head"><strong>Pages</strong></div>
+    <div id="feature-list"></div>
+  </section>
+  <div id="split" role="separator" aria-label="Resize pages"></div>
+  <div class="feature-head"><strong>Layers</strong><label><input type="checkbox" id="only">Changed only</label></div>
+  <div id="layers" tabindex="0" role="listbox" aria-label="Frames"><div id="rows"></div></div>
+  <div id="panel-edge" role="separator" aria-label="Resize panel" aria-orientation="vertical"></div>
+</nav>
+<header id="bar">
+  <div class="actions">
+    <strong>Compare</strong>
+    <select id="from" aria-label="Before version"></select>
+    <button id="swap" aria-label="Swap versions" title="Swap versions"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M2 5h12l-3-3M14 11H2l3 3"/></svg></button>
+    <select id="to" aria-label="After version"></select>
+    <div class="rule"></div>
+    <div id="summary" role="status">Comparing…</div>
+    <div class="space"></div>
+    <div class="segments" role="group" aria-label="Preview theme" title="Switch preview theme (D)">
+      <button data-theme="light">Light</button>
+      <button data-theme="dark">Dark</button>
+    </div>
+    <button id="shortcuts" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)" aria-haspopup="dialog">
+      <svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7"/><path d="M6.8 7a2.2 2.2 0 1 1 3.3 1.8Q9 9.4 9 10.4M9 12.7h.01"/></svg>
+    </button>
+  </div>
+</header>
+<main id="stage">
+  <header>
+    <div id="heading"><small id="section"></small><div><strong id="name"></strong><span id="percent"></span></div></div>
+    <div id="steps">
+      <button id="prev" title="Previous change ([)" aria-label="Previous change"><svg width="16" height="16" viewBox="0 0 16 16"><path d="m10 3-5 5 5 5"/></svg></button>
+      <span id="position"></span>
+      <button id="next" title="Next change (])" aria-label="Next change"><svg width="16" height="16" viewBox="0 0 16 16"><path d="m6 3 5 5-5 5"/></svg></button>
+    </div>
+  </header>
+  <div id="viewer" tabindex="0" aria-label="Preview captures">
+    <div id="sheet"></div>
+  </div>
+  <div id="tools">
+    <div id="views" class="segments" role="group" aria-label="Comparison view">
+      <button data-view="side"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="2" width="5.5" height="12" rx="1"/><rect x="9.5" y="2" width="5.5" height="12" rx="1"/></svg>Side by side</button>
+      <button data-view="overlay"><svg width="16" height="16" viewBox="0 0 16 16"><rect x="1" y="1" width="10" height="10" rx="1"/><rect x="5" y="5" width="10" height="10" rx="1"/></svg>Overlay</button>
+      <button data-view="diff" title="Highlight changed pixels in pink"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>Diff</button>
+    </div>
+    <label id="opacity" hidden><input type="range" id="alpha" aria-label="After opacity" min="0" max="100" value="50"><output for="alpha">50%</output></label>
+    <div class="rule"></div>
+    <button id="minus" aria-label="Zoom out">−</button>
+    <button id="fit" title="Fit both captures">Fit</button>
+    <button id="plus" aria-label="Zoom in">+</button>
+  </div>
+</main>
+<script type="module" src="compare.js"></script>
+</body>
+</html>

@@ -1,0 +1,4 @@
+Android Open Source Project, platform/frameworks/base, android-17.0.0_r2
+DateFormat.java adapted for the browser time API.
+Copyright (C) 2006 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

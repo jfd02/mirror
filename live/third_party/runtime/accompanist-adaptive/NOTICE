@@ -1,0 +1,4 @@
+Accompanist Adaptive, com.google.accompanist:accompanist-adaptive:0.37.3
+TwoPane.kt omits the JVM-only inline annotation.
+Copyright 2022 The Android Open Source Project
+SPDX-License-Identifier: Apache-2.0

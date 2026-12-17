@@ -1,0 +1,67 @@
+name: Build Android text Skiko runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main']
+    tags: ['skiko-androidtext-*']
+    paths: ['native/**', '.github/workflows/skiko-androidtext.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: skiko-androidtext-0.156.1-r3
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    env:
+      RELEASE: skiko-androidtext-0.156.1-r3
+      AOSP_SOURCE_DIR: ${{ github.workspace }}/aosp
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the release pin
+        id: pin
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" != "$RELEASE" ]]; then
+            exit 1
+          fi
+          if gh release view "$RELEASE" --json assets --jq '.assets[].name' | grep -Fxq "$RELEASE.zip"; then
+            echo "The pinned runtime asset already exists."
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Check out Android sources
+        if: steps.pin.outputs.published != 'true'
+        run: |
+          mkdir -p "$AOSP_SOURCE_DIR"
+          for component in base minikin; do
+            git clone --depth 1 --branch android-17.0.0_r2 \
+              "https://android.googlesource.com/platform/frameworks/$component" "$AOSP_SOURCE_DIR/$component"
+          done
+      - if: steps.pin.outputs.published != 'true'
+        run: native/build.sh
+      - name: Check Android hyphenation and Skiko canvas drawing
+        if: steps.pin.outputs.published != 'true'
+        env:
+          ANDROID_FONT_JAR: ${{ github.workspace }}/native/.cache/nativeruntime-dist-compat-1.0.20.jar
+        run: |
+          node native/test/hyphenation.mjs
+          node native/test/draw.mjs
+          node native/test/font-map.mjs
+      - name: Publish matched Wasm and JavaScript loader
+        if: steps.pin.outputs.published != 'true'
+        run: |
+          if ! gh release view "$RELEASE" >/dev/null 2>&1; then
+            gh release create "$RELEASE" --target "$GITHUB_SHA" --title "$RELEASE" \
+              --notes 'Android 17 text runtime for Skiko 0.156.1.'
+          fi
+          gh release upload "$RELEASE" "native/build/androidtext/$RELEASE.zip"

@@ -1,0 +1,216 @@
+// Read Gradle's variant model without building the app or resolving artifact files.
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+def output = System.getProperty('canvas.modules.dir')
+if (output == null) return
+def requested = new JsonSlurper().parseText(System.getProperty('canvas.modules.variants', '{}'))
+
+def paths = { provider ->
+    try {
+        return (provider?.orNull ?: []).flatten().collect { it.asFile.absolutePath }.unique()
+    } catch (Exception e) {
+        // Some AGP releases include task-backed providers even in Sources.static.
+        if (!e.message?.contains('before task')) throw e
+        return []
+    }
+}
+def variantLayers = { variant ->
+    def flavors = variant.productFlavors.collect { it.second }
+    (['main'] + flavors.reverse() + [variant.flavorName, variant.buildType, variant.name]).findAll { it }.unique()
+}
+def sourceDirectories = { Project p, variant, String kind ->
+    def selected = paths(variant.sources."$kind"?.static).reverse()
+    if (p.pluginManager.hasPlugin('com.android.kotlin.multiplatform.library')) return selected
+    def sets = p.extensions.getByName('android').sourceSets
+    def directories = variantLayers(variant).collectMany { name ->
+        def sourceSet = sets.findByName(name)
+        if (sourceSet == null) return [p.file("src/$name/$kind").absolutePath]
+        sourceSet."$kind".directories.collect { p.file(it).absolutePath }
+    }
+    (directories + selected).unique()
+}
+def projectPath = { Project p ->
+    p.buildTreePath
+}
+def optIns = { task ->
+    def options = task?.compilerOptions
+    if (options == null) return []
+    // Kotlin projects can declare opt-ins as compiler options or as legacy compiler flags.
+    def flags = options.freeCompilerArgs.orNull ?: []
+    def legacy = flags.findResults { flag ->
+        def match = flag =~ /^(?:-Xopt-in|-opt-in)=(.+)$/
+        match.matches() ? match.group(1) : null
+    }
+    ((options.optIn.orNull ?: []) + legacy).unique()
+}
+def dependencies = { configuration ->
+    configuration.incoming.resolutionResult.root.dependencies.findResults { edge ->
+        if (!(edge instanceof ResolvedDependencyResult) || edge.constraint) return null
+        def id = edge.selected.id
+        if (!(id instanceof ProjectComponentIdentifier)) return null
+        [path: id.buildTreePath, variant: edge.resolvedVariant.displayName]
+    }.unique()
+}
+
+def modules = [:]
+gradle.beforeProject { Project p ->
+    def android = []
+    modules[p] = android
+    ['com.android.application', 'com.android.library', 'com.android.dynamic-feature',
+     'com.android.kotlin.multiplatform.library'].each { plugin ->
+        p.pluginManager.withPlugin(plugin) {
+            def components = p.extensions.getByName('androidComponents')
+            components.onVariants(components.selector().all(), { variant -> android.add(variant) } as Action)
+        }
+    }
+}
+
+gradle.rootProject { Project root ->
+    root.tasks.register('mirrorModules') {
+        if (gradle.parent == null) {
+            dependsOn(gradle.includedBuilds.collect { it.task(':mirrorModules') })
+        }
+        doLast {
+            def projects = modules.collect { Project p, android ->
+                def kotlin = p.extensions.findByName('kotlin')
+                def multiplatform = p.pluginManager.hasPlugin('org.jetbrains.kotlin.multiplatform')
+                def compilations = multiplatform ? kotlin.targets.collectMany { target ->
+                    target.compilations.findAll { it.name == 'main' }.collect { [target: target, compilation: it] }
+                } : []
+                def androidTarget = multiplatform ? kotlin.targets.find { it.platformType.toString() == 'androidJvm' } : null
+                def kotlinDirs = { compilation ->
+                    compilation == null ? [] :
+                        compilation.allKotlinSourceSets.collectMany { it.kotlin.srcDirs*.absolutePath }.unique()
+                }
+                def variants = android.collect { v ->
+                    def fields = [:]
+                    def kmpAndroid = p.pluginManager.hasPlugin('com.android.kotlin.multiplatform.library')
+                    def buildConfig = kmpAndroid ? false : p.extensions.getByName('android').buildFeatures.buildConfig
+                    if (buildConfig == null) {
+                        def property = p.providers.gradleProperty('android.defaults.buildfeatures.buildconfig').orNull
+                        buildConfig = property != null ? property.toBoolean() :
+                            p.extensions.getByName('androidComponents').pluginVersion.major < 8
+                    }
+                    if (buildConfig) {
+                        fields.DEBUG = [type: 'boolean', value: v.debuggable.toString()]
+                        fields.BUILD_TYPE = [type: 'String', value: JsonOutput.toJson(v.buildType ?: '')]
+                        if (v.productFlavors) {
+                            fields.FLAVOR = [type: 'String', value: JsonOutput.toJson(v.flavorName)]
+                            if (v.productFlavors.size() > 1) v.productFlavors.each { flavor ->
+                                fields["FLAVOR_${flavor.first}".toString()] = [type: 'String', value: JsonOutput.toJson(flavor.second)]
+                            }
+                        }
+                        if (p.pluginManager.hasPlugin('com.android.application')) {
+                            fields.APPLICATION_ID = [type: 'String', value: JsonOutput.toJson(v.applicationId.get())]
+                            def apk = v.outputs.find { it.outputType.toString() == 'SINGLE' } ?: v.outputs.first()
+                            fields.VERSION_CODE = [type: 'int', value: (apk.versionCode.orNull ?: -1).toString()]
+                            fields.VERSION_NAME = [type: 'String', value: JsonOutput.toJson(apk.versionName.orNull)]
+                        } else {
+                            fields.LIBRARY_PACKAGE_NAME = [type: 'String', value: JsonOutput.toJson(v.namespace.get())]
+                        }
+                        v.buildConfigFields.getOrElse([:]).each { name, field ->
+                            fields[name] = [type: field.type, value: field.value.toString()]
+                        }
+                    }
+                    // Legacy androidTarget() has a named Kotlin compilation for each AGP variant.
+                    def compilation = androidTarget?.compilations?.findByName(v.name) ?:
+                        androidTarget?.compilations?.findByName('main')
+                    // These generators stage Android-facing classes and resources during the JVM render build.
+                    def generated = p.layout.buildDirectory.dir('generated').get().asFile
+                    def moko = new File(generated, 'moko-resources')
+                    def generatedSources = [new File(moko, 'commonMain/src'), new File(moko, "${v.name}/src"),
+                        new File(generated, 'sources/valkyrie/main/kotlin')]
+                    def generatedRes = new File(moko, "${v.name}/res")
+                    def manifests = kmpAndroid ? [p.file('src/androidMain/AndroidManifest.xml').absolutePath] :
+                        variantLayers(v).collect { name ->
+                            def set = p.extensions.getByName('android').sourceSets.findByName(name)
+                            (set?.manifest?.srcFile ?: p.file("src/$name/AndroidManifest.xml")).absolutePath
+                        }
+                    def applicationId = p.pluginManager.hasPlugin('com.android.application') ? v.applicationId.get() : ''
+                    [
+                        name: v.name, platform: 'androidJvm', namespace: v.namespace.get(), buildType: v.buildType,
+                        manifests: manifests.unique(), applicationId: applicationId,
+                        flavors: v.productFlavors.collect { it.second },
+                        sources: (sourceDirectories(p, v, 'java') + sourceDirectories(p, v, 'kotlin') + kotlinDirs(compilation) +
+                            generatedSources.findAll { it.isDirectory() }*.absolutePath).unique(),
+                        res: (sourceDirectories(p, v, 'res') + (generatedRes.isDirectory() ? [generatedRes.absolutePath] : [])).unique(),
+                        assets: sourceDirectories(p, v, 'assets'),
+                        resValues: (v.resValues?.orNull ?: [:]).collect { key, value ->
+                            [type: key.type, name: key.name, value: value.value]
+                        },
+                        optIns: {
+                            def task = p.tasks.findByName("compile${v.name.capitalize()}Kotlin") ?:
+                                compilation?.compileTaskProvider?.orNull
+                            optIns(task)
+                        },
+                        buildConfig: fields, compile: v.compileConfiguration
+                    ]
+                }
+                if (multiplatform) variants += compilations.findAll {
+                    it.target.platformType.toString() == 'jvm'
+                }.collect {
+                    def compile = p.configurations.getByName(it.compilation.compileDependencyConfigurationName)
+                    def compilation = it.compilation
+                    [name: it.target.name, platform: 'jvm', namespace: '', sources: kotlinDirs(compilation), compile: compile,
+                     optIns: { optIns(compilation.compileTaskProvider.orNull) }]
+                }
+                if (variants.empty && p.plugins.hasPlugin('java')) {
+                    def main = p.extensions.getByName('sourceSets').getByName('main')
+                    def dirs = main.java.srcDirs*.absolutePath
+                    def kotlinSources = main.extensions.findByName('kotlin')
+                    if (kotlinSources != null) dirs += kotlinSources.srcDirs*.absolutePath
+                    variants = [[name: 'main', namespace: '', sources: dirs.unique(),
+                                 optIns: { optIns(p.tasks.findByName('compileKotlin')) },
+                                 compile: p.configurations.getByName(main.compileClasspathConfigurationName)]]
+                }
+                def nonTransitive = p.providers.gradleProperty('android.nonTransitiveRClass').orNull
+                [
+                    path: projectPath(p), directory: p.projectDir.absolutePath, buildFile: p.buildFile.absolutePath,
+                    buildDirectory: p.layout.buildDirectory.get().asFile.absolutePath,
+                    nonTransitiveRClass: nonTransitive?.toBoolean() ?: (nonTransitive == null &&
+                        (p.extensions.findByName('androidComponents')?.pluginVersion?.major ?: 8) >= 8),
+                    variants: variants
+                ]
+            }
+            def byPath = projects.collectEntries { [(it.path): it] }
+            def visit
+            visit = { String path, String name ->
+                def project = byPath[path]
+                if (project == null) return
+                def candidates = project.variants
+                def variant = candidates.find { it.name.equalsIgnoreCase(name) }
+                if (variant == null && candidates.size() == 1) variant = candidates.first()
+                if (variant == null && name.equalsIgnoreCase('debug')) {
+                    def android = candidates.findAll { it.platform == 'androidJvm' && !it.buildType }
+                    if (android.size() == 1) variant = android.first()
+                }
+                if (variant == null || !variant.containsKey('compile')) return
+                variant.dependencies = dependencies(variant.remove('compile'))
+                if (variant.optIns != null) variant.optIns = variant.optIns()
+                variant.dependencies.each { edge ->
+                    visit(edge.path, edge.variant.replaceFirst(/(?:Api|Runtime)Elements.*$/, ''))
+                }
+            }
+            if (gradle.parent == null && !requested.isEmpty()) {
+                requested.each { path, name -> visit(path, name) }
+            } else {
+                projects.each { project ->
+                    project.variants.each { variant -> visit(project.path, variant.name) }
+                }
+            }
+            projects.each { project ->
+                project.variants.each { variant ->
+                    variant.remove('compile')
+                    if (variant.optIns instanceof Closure) variant.remove('optIns')
+                }
+            }
+            def out = new File(output)
+            out.mkdirs()
+            def file = File.createTempFile('modules-', '.json', out)
+            file.text = JsonOutput.toJson(projects)
+        }
+    }
+}
